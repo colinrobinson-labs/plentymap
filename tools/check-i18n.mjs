@@ -23,8 +23,11 @@ for (const f of (await readdir(dir)).filter(f => f.endsWith(".json") && f !== "e
   const rMiss = r ? Object.keys(enR).filter(k => !(k in r)) : ["(no recipe file)"];
   const rIng = r ? Object.keys(enR.ing).filter(k => !(k in (r.ing || {}))) : [];
   const rSteps = r ? Object.keys(enR).filter(k => !["ing", "units"].includes(k) && r[k] && r[k].s?.length !== enR[k].s.length) : [];
-  const n = miss.length + extra.length + phx.length + noOther.length + rMiss.length + rIng.length + rSteps.length;
+  // numbers the app fills in are always Latin digits, so the text around them must be too (no ۶۰+ next to 34)
+  const nonLatin = /[\u0660-\u0669\u06F0-\u06F9]/;
+  const digits = [...Object.entries(d), ...Object.entries(r || {})].filter(([k, v]) => k !== "_meta" && nonLatin.test(JSON.stringify(v))).map(([k]) => k);
+  const n = miss.length + extra.length + phx.length + noOther.length + rMiss.length + rIng.length + rSteps.length + digits.length;
   if (n) bad++;
-  console.log(`${f.padEnd(14)} ${n ? "FIX" : "ok "} missing ${miss.length}${miss.length ? " " + miss.slice(0, 8).join(" ") : ""} | extra ${extra.length}${extra.length ? " " + extra.slice(0, 5).join(" ") : ""} | placeholders ${phx.length}${phx.length ? " " + phx.slice(0, 5).join(" ") : ""} | no _other ${noOther.join(" ")} | recipes missing ${rMiss.length}${rMiss.length && rMiss.length < 6 ? " " + rMiss.join(" ") : ""} ing ${rIng.length} steps ${rSteps.join(" ")}`);
+  console.log(`${f.padEnd(14)} ${n ? "FIX" : "ok "} missing ${miss.length}${miss.length ? " " + miss.slice(0, 8).join(" ") : ""} | extra ${extra.length}${extra.length ? " " + extra.slice(0, 5).join(" ") : ""} | placeholders ${phx.length}${phx.length ? " " + phx.slice(0, 5).join(" ") : ""} | no _other ${noOther.join(" ")} | recipes missing ${rMiss.length}${rMiss.length && rMiss.length < 6 ? " " + rMiss.join(" ") : ""} ing ${rIng.length} steps ${rSteps.join(" ")}${digits.length ? ` | non-Latin digits ${digits.length} ${digits.slice(0, 5).join(" ")}` : ""}`);
 }
 process.exit(bad ? 1 : 0);

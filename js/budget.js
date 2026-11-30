@@ -81,22 +81,32 @@ function makePlan(keep = true) {
   save("plan");
 }
 
-/* Fit the week to the budget: trade the dearest meals (not ones picked by hand) for cheaper ones
-   until the week fits or nothing cheaper is left. Returns true when it fits. */
+/* Fit the week to the budget: swap meals (not ones picked by hand) until both the week's food and the
+   first shopping trip fit, or no swap helps any more. Each try is scored on the real totals, because
+   a meal that is cheap per plate can still add a new bag of something to the first trip (#198).
+   Returns true when the week's food fits. */
 function fitBudget(weekly) {
-  for (let n = 0; n < 30 && totals().eat > weekly; n++) {
+  const overBy = x => Math.max(0, x.eat - weekly) * 2 + Math.max(0, x.trip - weekly);
+  for (let n = 0; n < 30; n++) {
+    const now = totals(), base = overBy(now);
+    if (base < 0.5) break;
+    const keep = JSON.stringify(S.plan.days), inPlan = new Set(S.plan.days.flatMap(d => Object.values(d).map(v => v.id)));
     let best = null;
     S.plan.days.forEach((d, i) => ["b", "l", "d"].forEach(m => {
       const x = d[m]; if (!x || x.lo || S.plan.locked?.[i + m]) return;
-      const cur = perServing(FD.byId[x.id]);
-      const inPlan = new Set(S.plan.days.flatMap(dd => Object.values(dd).map(v => v.id)));
-      const alt = poolFor(i, m).filter(r => !inPlan.has(r.id) && perServing(r) < cur - 0.05).sort((a, b) => perServing(a) - perServing(b))[0];
-      if (alt && (!best || cur - perServing(alt) > best.gain)) best = { i, m, id: alt.id, gain: cur - perServing(alt) };
+      if (m === "b" && S.plan.days.findIndex(dd => dd.b?.id === x.id) !== i) return;   // breakfasts swap as a set; try each once
+      const alts = poolFor(i, m).filter(r => !inPlan.has(r.id)).sort((a, b) => perServing(a) - perServing(b)).slice(0, 6);
+      for (const r of alts) {
+        swapTo(i, m, r.id, false);
+        const sc = overBy(totals());
+        if (sc < base - 0.05 && (!best || sc < best.sc)) best = { i, m, id: r.id, sc };
+        S.plan.days = JSON.parse(keep);
+      }
     }));
     if (!best) break;
-    swapTo(best.i, best.m, best.id);
+    swapTo(best.i, best.m, best.id, false);
   }
-  S.plan.fitFor = weekly + "|" + S.plan.key;
+  S.plan.fitFor = "f2|" + weekly + "|" + S.plan.key;
   save("plan");
   return totals().eat <= weekly;
 }
@@ -147,12 +157,12 @@ function options(i, m, skip = new Set(), n = 4) {
   }
   return out;
 }
-function swapTo(i, m, id) {
+function swapTo(i, m, id, keep = true) {
   const x = S.plan.days[i][m];
   if (m === "b") { const old = x.id; S.plan.days.forEach(d => { if (d.b?.id === old) d.b = { id }; }); }
   else if (x.pot) S.plan.days.forEach(d => ["l", "d"].forEach(k => { if (d[k]?.pot === x.pot) d[k] = { ...d[k], id, batch: d[k].batch ? FD.byId[id].serves * Math.max(1, Math.ceil(portions() / FD.byId[id].serves)) : undefined }; }));
   else S.plan.days[i][m] = { id };
-  save("plan");
+  if (keep) save("plan");
 }
 function chooser(i, m, from) {
   const x = S.plan.days[i][m], seen = new Set();
@@ -209,7 +219,7 @@ function paint() {
   const n = Math.max(1, people());
   const snapMonth = SNAP.max(n, stateOf());
   const weekly = S.weekly ?? Math.round(snapMonth / 4.33);
-  if (weekly && S.plan.fitFor !== weekly + "|" + S.plan.key && totals().eat > weekly) fitBudget(weekly);
+  if (weekly && S.plan.fitFor !== "f2|" + weekly + "|" + S.plan.key) { const x = totals(); if (x.eat > weekly || x.trip - weekly >= 0.5) fitBudget(weekly); }
   const tot = totals();
   const pct = weekly ? tot.trip / weekly : 0;
   const over = weekly && tot.trip - weekly >= 0.5;          // the first shop is more than the budget
