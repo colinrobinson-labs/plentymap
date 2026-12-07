@@ -86,7 +86,7 @@ jobs:
         id: debs
         with:
           path: ~/apt-debs
-          key: apt-debs-${{ steps.img.outputs.v }}-v1
+          key: apt-debs-${{ steps.img.outputs.v }}-v2
       - name: System libraries and fonts
         working-directory: qa
         timeout-minutes: 18
@@ -96,7 +96,7 @@ jobs:
         continue-on-error: true
         with:
           path: ~/apt-debs
-          key: apt-debs-${{ steps.img.outputs.v }}-v1
+          key: apt-debs-${{ steps.img.outputs.v }}-v2
       - uses: actions/download-artifact@v4
         with: { name: qa-site, path: _site }
       - name: Layout, states, accessibility, links

@@ -49,7 +49,7 @@ jobs:
         id: debs
         with:
           path: ~/apt-debs
-          key: apt-debs-${{ steps.img.outputs.v }}-v1
+          key: apt-debs-${{ steps.img.outputs.v }}-v2
       - name: System libraries and fonts
         working-directory: qa
         timeout-minutes: 18
@@ -59,7 +59,7 @@ jobs:
         continue-on-error: true
         with:
           path: ~/apt-debs
-          key: apt-debs-${{ steps.img.outputs.v }}-v1
+          key: apt-debs-${{ steps.img.outputs.v }}-v2
       - name: Build the site
         run: bash qa/build-site.sh _site
       - name: Get the approved screenshots

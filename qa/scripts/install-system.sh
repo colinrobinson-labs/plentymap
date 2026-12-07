@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installs Chromium's system libraries and the Noto fonts the screenshots depend on.
 # apt mirrors on the runners sometimes stall for many minutes. So:
-#   1. if the workflow restored saved .deb files into $DEBS, install those with no network at all;
+#   1. if the workflow restored saved .deb files into $DEBS, apt installs from those with no download;
 #   2. otherwise (or if that fails) fetch from apt, 3 tries of 4 minutes, clearing any stuck apt between tries,
 #      and keep the downloaded .deb files in $DEBS so the workflow can cache them for next time.
 set -u
@@ -11,8 +11,14 @@ mkdir -p "$DEBS"
 ok() { echo "system libraries and fonts: $1"; exit 0; }
 
 if ls "$DEBS"/*.deb >/dev/null 2>&1; then
-  if sudo timeout 300 dpkg -i --skip-same-version "$DEBS"/*.deb > /tmp/apt.log 2>&1; then ok "installed from cache"; fi
-  echo "::warning::cached packages didn't install cleanly; falling back to apt"; tail -n 5 /tmp/apt.log
+  # let apt resolve dependencies itself from the saved files: it either installs everything with no download,
+  # or refuses before touching anything (a raw dpkg -i can leave half-configured packages behind)
+  sudo cp -n "$DEBS"/*.deb /var/cache/apt/archives/ 2>/dev/null || true
+  PKGS=$(for f in "$DEBS"/*.deb; do dpkg-deb -f "$f" Package; done | sort -u | tr '\n' ' ')
+  if sudo timeout 300 apt-get install -y -q --no-download -o DPkg::Lock::Timeout=60 $PKGS > /tmp/apt.log 2>&1 \
+     && ! npx playwright install-deps --dry-run chromium 2>&1 | grep -qi "missing"; then ok "installed from cache"; fi
+  echo "::warning::cached packages weren't enough; falling back to apt"; tail -n 5 /tmp/apt.log
+  sudo dpkg --configure -a >/dev/null 2>&1 || true; sudo apt-get -f install -y -q >/dev/null 2>&1 || true
 fi
 
 # keep what apt downloads (some images delete it after each install)
