@@ -36,7 +36,7 @@ Live at **https://plentymap.com**.
 | `intl-data.yml` | Daily | Builds UK and Canada packs on the `intldata` branch (not shown in the app yet) |
 | `extra-data.yml` | Nightly and weekly | Extra map layers, kids-eat-free checks, and re-checks of listings people reported, on the `extradata` branch |
 | `tiles.yml` | Monthly | Cuts the street map and uploads it to tiles.plentymap.com |
-| `site.yml` | Every change to `main` or `launch` | Runs the QA gate, then publishes the app with the data branches merged in to the `gh-pages` branch |
+| `site.yml` | Every change to `main` or `launch` | Runs the QA gate, then publishes the app with the data branches merged in to the `gh-pages` branch, which Cloudflare Pages serves as plentymap.com |
 | `qa.yml`, `qa-visual.yml` | Pull requests, before each publish, nightly | Layout, accessibility, link, data and screenshot checks (`qa/README.md`) |
 | `links.yml` | Monthly | Checks the official links in the UK and Canada benefits modules |
 | `apps.yml` | Every change to `main` | Builds the Android and iPhone apps with Capacitor, signed for the stores |
