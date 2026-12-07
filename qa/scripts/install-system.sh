@@ -15,7 +15,7 @@ if ls "$DEBS"/*.deb >/dev/null 2>&1; then
   # or refuses before touching anything (a raw dpkg -i can leave half-configured packages behind)
   sudo cp -n "$DEBS"/*.deb /var/cache/apt/archives/ 2>/dev/null || true
   PKGS=$(for f in "$DEBS"/*.deb; do dpkg-deb -f "$f" Package; done | sort -u | tr '\n' ' ')
-  if sudo timeout 300 apt-get install -y -q --no-download -o DPkg::Lock::Timeout=60 $PKGS > /tmp/apt.log 2>&1 \
+  if sudo timeout 300 apt-get install -y -q --no-download --no-install-recommends -o DPkg::Lock::Timeout=60 $PKGS > /tmp/apt.log 2>&1 \
      && ! npx playwright install-deps --dry-run chromium 2>&1 | grep -qi "missing"; then ok "installed from cache"; fi
   echo "::warning::cached packages weren't enough; falling back to apt"; tail -n 5 /tmp/apt.log
   sudo dpkg --configure -a >/dev/null 2>&1 || true; sudo apt-get -f install -y -q >/dev/null 2>&1 || true
