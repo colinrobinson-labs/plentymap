@@ -78,20 +78,25 @@ jobs:
         working-directory: qa
         timeout-minutes: 6
         run: npx playwright install chromium
-      # system libraries and fonts come from apt, whose mirrors sometimes stall: each try gets 4 minutes, 3 tries
+      # apt mirrors sometimes stall, so the .deb files are cached per job and runner image (each job needs a slightly different set) and installed offline when present
+      - name: Runner image
+        id: img
+        run: echo "v=${ImageOS:-x}-${ImageVersion:-x}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        id: debs
+        with:
+          path: ~/apt-debs
+          key: apt-debs-ui-${{ steps.img.outputs.v }}-v3
       - name: System libraries and fonts
         working-directory: qa
         timeout-minutes: 18
-        run: |
-          # a timed-out try can leave apt-get running and holding the dpkg lock, so each retry clears that first
-          for i in 1 2 3; do
-            if timeout 240 npx playwright install-deps chromium > /tmp/apt.log 2>&1 \
-              && sudo timeout -k 10 240 apt-get install -y -q -o DPkg::Lock::Timeout=60 -o Acquire::Retries=3 -o Acquire::http::Timeout=30 fonts-noto-core fonts-noto-cjk >> /tmp/apt.log 2>&1; then exit 0; fi
-            echo "::warning::apt try $i stalled or failed. Last lines:"; tail -n 5 /tmp/apt.log
-            sudo pkill -x apt-get || true; sudo pkill -x dpkg || true; sleep 3
-            sudo dpkg --configure -a || true
-          done
-          exit 1
+        run: bash scripts/install-system.sh
+      - uses: actions/cache/save@v4
+        if: steps.debs.outputs.cache-hit != 'true'
+        continue-on-error: true
+        with:
+          path: ~/apt-debs
+          key: apt-debs-ui-${{ steps.img.outputs.v }}-v3
       - uses: actions/download-artifact@v4
         with: { name: qa-site, path: _site }
       - name: Layout, states, accessibility, links
