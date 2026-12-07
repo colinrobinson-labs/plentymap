@@ -107,9 +107,6 @@ main{max-width:1180px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-le
 .btn:hover{background:var(--line-2)}
 .btn.pri{background:var(--yolk);border-color:var(--yolk);color:var(--board)}
 .btn.pri:hover{background:var(--yolk-2)}
-.btn.dark{background:var(--board);border-color:var(--board);color:var(--chalk)}
-:root[data-theme="dark"] .btn.dark{background:var(--chalk);border-color:var(--chalk);color:var(--board)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn.dark{background:var(--chalk);border-color:var(--chalk);color:var(--board)}}
 .btn.sm{min-height:42px;padding:0 13px;font-size:15px;border-radius:10px}
 .btn.ghost{border-color:transparent}
 .btn.ghost:hover{background:var(--line-2)}
@@ -122,16 +119,14 @@ main{max-width:1180px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-le
 .chips.wrap{flex-wrap:wrap;overflow:visible;margin-inline:0;padding-inline:0}
 .chip{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 15px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;font-size:15.5px;white-space:nowrap}
 .chip:hover{border-color:var(--ink-2)}
-.chip[aria-pressed="true"],.chip[aria-checked="true"],.chip[aria-selected="true"]{background:var(--board);border-color:var(--board);color:var(--chalk)}
-:root[data-theme="dark"] .chip[aria-pressed="true"],:root[data-theme="dark"] .chip[aria-checked="true"],:root[data-theme="dark"] .chip[aria-selected="true"]{background:var(--chalk);border-color:var(--chalk);color:var(--board)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .chip[aria-pressed="true"],:root:not([data-theme="light"]) .chip[aria-checked="true"],:root:not([data-theme="light"]) .chip[aria-selected="true"]{background:var(--chalk);border-color:var(--chalk);color:var(--board)}}
+.chip[aria-pressed="true"]{background:var(--board);border-color:var(--board);color:var(--chalk)}
+:root[data-theme="dark"] .chip[aria-pressed="true"]{background:var(--chalk);border-color:var(--chalk);color:var(--board)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .chip[aria-pressed="true"]{background:var(--chalk);border-color:var(--chalk);color:var(--board)}}
 .chip .i{width:18px;height:18px}
-.chip .dot{width:10px;height:10px;border-radius:50%}
 
 .badge{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--line-2);color:var(--ink);white-space:nowrap;line-height:1.35}
 .badge.ok{background:var(--ok-bg);color:var(--ok)}
 .badge.warn{background:var(--warn-bg);color:var(--warn)}
-.badge.bad{background:var(--bad-bg);color:var(--accent)}
 .badge.no{background:transparent;color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line)}
 .badge.yolk{background:var(--yolk);color:var(--board)}
 
@@ -169,43 +164,19 @@ select.in{appearance:none;background-image:linear-gradient(45deg,transparent 50%
 .locbar form{display:flex;gap:8px;flex:1 1 240px;min-width:0}
 .locbar form .in{flex:1;min-width:0;width:auto}
 .locbar form .btn{flex:none}
-.locbar .in{background:var(--chalk);border-color:var(--chalk);color:var(--board);font-weight:700}
-.locbar .in::placeholder{color:#5E6E62;font-weight:500}
+.hero .locbar .in{background:var(--chalk);border-color:var(--chalk);color:var(--board);font-weight:700}
+.hero .locbar .in::placeholder{color:#5E6E62;font-weight:500}
 @media (max-width:340px){.locbar form{flex-wrap:wrap}.locbar form .in{flex:1 1 100%}.locbar form .btn{flex:1 1 auto}}
 .hero .btn{border-color:rgba(241,235,221,.6);color:var(--chalk)}
 .hero .btn:hover{background:rgba(241,235,221,.1)}
 .hero .btn.pri{border-color:var(--yolk);color:var(--board)}
 .hero .btn.pri:hover{background:var(--yolk-2)}
 
-.findwrap{display:grid;gap:16px;margin-block-start:14px}
-@media (min-width:960px),(min-width:900px) and (min-height:540px){
-  .findwrap.withmap{grid-template-columns:minmax(380px,460px) 1fr;align-items:start}
-  .findwrap.withmap .mapbox{position:sticky;inset-block-start:calc(var(--head) + 16px);height:calc(100dvh - var(--head) - 40px)}
-}
 .mapbox{height:calc(100dvh - var(--head) - var(--bar) - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:340px;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);background:var(--board-2);position:relative}
 .mapbox .loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--chalk)}
 @media (min-width:960px),(min-width:900px) and (min-height:540px){.viewtoggle{display:none}}
 
 .list{display:grid;gap:12px;list-style:none;margin:0;padding:0}
-.site{padding:14px 16px 12px;display:grid;gap:8px}
-.site h3,.site .sname{font-size:18px;font-weight:700;line-height:1.3;margin:0}
-.site .meta{display:flex;gap:6px 10px;flex-wrap:wrap;align-items:center;font-size:15px;color:var(--mute)}
-.site .when{display:flex;gap:8px;align-items:flex-start;font-weight:600}
-.site .when .i{margin-block-start:2px;color:var(--ok)}
-.site .acts{display:flex;gap:8px;flex-wrap:wrap;margin-block-start:2px}
-.site details{border-block-start:1px dashed var(--line);padding-block-start:8px}
-.site summary{cursor:pointer;font-weight:700;min-height:40px;display:flex;align-items:center;gap:6px;list-style:none}
-.site summary::-webkit-details-marker{display:none}
-.site summary .i{transition:transform .15s}
-.site details[open] summary .i{transform:rotate(180deg)}
-.site dl{margin:6px 0 4px;display:grid;gap:8px}
-.site dt{font-size:13.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}
-:lang(ar) .site dt,:lang(fa) .site dt,:lang(ps) .site dt,:lang(zh-Hans) .site dt,:lang(zh-Hant) .site dt,:lang(ko) .site dt{text-transform:none;letter-spacing:0}
-.site dd{margin:0}
-.site .src{font-size:13.5px;color:var(--mute)}
-.site.hl{outline:3px solid var(--yolk);outline-offset:2px}
-.kdot{width:12px;height:12px;border-radius:50%;flex:none;display:inline-block}
-.k-pantry{background:#C8442D}.k-meal{background:#7C4A8B}.k-senior{background:#2B6CB0}.k-store{background:#2F6B45}.k-market{background:#C98A0B}.k-fridge{background:#0F7C80}
 .empty{padding:22px 16px;text-align:center}
 .empty .row{justify-content:center;margin-top:12px}
 .empty .i{width:40px;height:40px;margin:0 auto 8px;color:var(--mute)}
@@ -216,11 +187,6 @@ select.in{appearance:none;background-image:linear-gradient(45deg,transparent 50%
 .more{display:flex;justify-content:center;margin-block-start:6px}
 
 /* map pins */
-.pin{width:30px;height:38px;cursor:pointer;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35));border:0;padding:0;background:none}
-.pin.on{width:38px;height:48px;z-index:2}
-.maplibregl-popup-content{background:var(--card)!important;color:var(--ink)!important;border-radius:12px!important;padding:12px 14px!important;font:15px/1.4 var(--f-body)!important;box-shadow:var(--shadow)!important;max-width:260px}
-.maplibregl-popup-tip{border-top-color:var(--card)!important;border-bottom-color:var(--card)!important}
-.maplibregl-popup-close-button{width:32px;height:32px;font-size:22px;color:var(--ink)!important}
 .maplibregl-ctrl-attrib{font-size:11px}
 
 /* ---------- cook ---------- */
@@ -302,9 +268,6 @@ select.in{appearance:none;background-image:linear-gradient(45deg,transparent 50%
 .prose h2{margin-block:22px 8px}
 .prose p,.prose ul{margin-block:0 10px}
 .prose li{margin-block-end:6px}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:15px}
-.kv dt{color:var(--mute)}
-.kv dd{margin:0;font-weight:600}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 @media print{.top,.tabs,.acts,.foot,.sheet .bar .iconbtn,.btn{display:none!important}body{background:#fff;color:#000}.sheet{position:static;background:none}.sheet .panel{max-height:none;box-shadow:none}main{padding:0}}
 .gap-t{margin-block-start:16px}
@@ -334,19 +297,15 @@ legend{padding:0;margin-block-end:4px}
 .shop .check .price{margin-inline-start:auto}
 /* Desktop: category chips wrap instead of scrolling off the edge */
 @media (min-width:960px),(min-width:900px) and (min-height:540px){.chips{flex-wrap:wrap;overflow:visible;margin-inline:0;padding-inline:0}}
-.findwrap>*,.list>*,.site>*,.filters>*,.ftoday>*,.prog>*,.grid2>*,.qs>*,.stack>*,.hero>*{min-width:0}
+.list>*,.filters>*,.ftoday>*,.prog>*,.grid2>*,.qs>*,.stack>*,.hero>*{min-width:0}
 .notice.dietbox{background:var(--line-2);margin-block:12px}
 .notice.dietbox .i{color:var(--ink-2)}
 .notice.dietbox p{margin:0 0 4px}
 .notice.dietbox ul{margin:4px 0;padding-inline-start:20px}
 .notice.dietbox .tiny{color:var(--ink-2);margin-block-start:6px}
-.site .notice.stale{font-size:14.5px;padding:8px 12px;margin-block:6px}
 .callahead{display:flex;gap:8px;align-items:flex-start;margin:6px 0;font-size:15px}
 .callahead .i{margin-block-start:3px;flex:none}
 .callahead a{font-weight:700;white-space:nowrap}
-.site details.report{margin-block-start:4px}
-.site details.report summary{font-size:14px;color:var(--ink-2);cursor:pointer;display:inline-flex;gap:6px;align-items:center;min-height:32px}
-.site details.report .acts{margin-block:6px}
 
 /* ---------- menus and filters ----------
    One look for every set of choices, so they read like a printed market menu:
@@ -433,8 +392,6 @@ legend{padding:0;margin-block-end:4px}
 }
 
 /* Find: category pills sit on a ruled shelf, the quick filters under them */
-.chips.cats{padding-block:4px 12px;border-block-end:1.5px dashed var(--line);margin-block-end:4px}
-.chips.cats .chip{font-weight:700}
 .fbar{align-items:center}
 
 /* Help: "who's at home" as tick cards */
@@ -446,10 +403,9 @@ legend{padding:0;margin-block-end:4px}
 .checks .check:hover{border-color:var(--ink-2)}
 .checks .check:has(input:checked){border-color:var(--sel);background:var(--tint);box-shadow:inset 0 0 0 1px var(--sel)}
 .checks .check input{margin:0}
-:root[data-theme="dark"] .checks .check input{accent-color:var(--yolk)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .checks .check input{accent-color:var(--yolk)}}
+:root[data-theme="dark"] .check input{accent-color:var(--yolk)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .check input{accent-color:var(--yolk)}}
 .stack-s{display:grid;gap:10px}
-.chips.cats{margin-block-start:14px}
 #fflt .chip{min-height:42px;font-size:15px}
 
 /* place search: our own suggestion list under the box */
@@ -524,7 +480,7 @@ legend{padding:0;margin-block-end:4px}
 #shop-h{scroll-margin-block-start:calc(var(--head) + 20px)}#shop-h:focus{outline:none}
 
 /* "coming soon" notes: quiet, one line, never a button */
-.soon{display:inline-flex;align-items:center;gap:6px;margin-block:4px 0;padding:4px 10px 4px 8px;border:1px dashed var(--line);border-radius:999px;font-size:13px;color:var(--ink-2)}
+.soon{display:inline-flex;align-items:center;gap:6px;margin-block:4px 0;padding-block:4px;padding-inline:8px 10px;border:1px dashed var(--line);border-radius:999px;font-size:13px;color:var(--ink-2)}
 .soon .i{flex:none;color:var(--mute)}
 
 /* shopping list: buying tips and store search links */
@@ -564,7 +520,7 @@ legend{padding:0;margin-block-end:4px}
    sections sit 32 apart, and the footer starts 48 below the last thing on the page. */
 :root{--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--s7:48px}
 main{padding-block-start:var(--s5)}
-.pad,.kpi,.prog,.site,.rcard{padding:var(--s4)}
+.pad,.kpi,.prog,.rcard{padding:var(--s4)}
 .day{padding:var(--s3) var(--s4)}
 .shop{padding:var(--s1) var(--s4) var(--s4)}
 .hero{padding:var(--s5) var(--s4);gap:var(--s3)}
@@ -576,8 +532,6 @@ main{padding-block-start:var(--s5)}
 #fnote:empty,#blow:empty{display:none}
 .sec{margin-block:var(--s6) var(--s3)}
 .list,.grid2,.kpis,.week{gap:var(--s3)}
-.site{gap:var(--s2)}
-.findwrap{gap:var(--s4);margin-block-start:var(--s4)}
 #flistwrap>.more{margin-block-start:var(--s5)}
 #flistwrap>.more:empty{display:none}
 #fdata{margin-block-start:var(--s6)}
@@ -602,7 +556,7 @@ h1+.lead{margin-block-start:var(--s2)}
 .welcome .wclose{position:absolute;width:46px;max-width:none;inset-block-start:calc(var(--s3) + env(safe-area-inset-top));inset-inline-end:var(--s3);color:var(--chalk);border-color:rgba(241,235,221,.35)}
 .toast .link{color:var(--yolk);font-weight:800;min-height:0;padding:0 2px}
 /* shopping list price: reads as a price (pencil says it can be changed); editing gets a real box */
-.shop .price{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:var(--s1) var(--s1) var(--s1) var(--s2);border-radius:8px;min-height:40px;cursor:pointer}
+.shop .price{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding-block:var(--s1);padding-inline:var(--s2) var(--s1);border-radius:8px;min-height:40px;cursor:pointer}
 .shop .price .i{width:15px;height:15px;color:var(--mute)}
 .shop .price:hover{background:var(--line-2)}
 .shop .check>form.pedit{grid-area:1/2/auto/-1;justify-self:end;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--s2)}
@@ -612,7 +566,6 @@ h1+.lead{margin-block-start:var(--s2)}
 .pbox:focus-within{outline:3px solid var(--yolk);outline-offset:1px}
 .pbox .in:focus{outline:none}
 .shop .ln .link{font-weight:500;color:var(--ink-2);font-size:14.5px}
-.site .addr{margin:0;font-size:15px;color:var(--mute)}
 /* Benefits: help for today is a calm card, not an alarm */
 /* Cook on phones: filters fold into one row that says what's set */
 .fold.allfl{border:0}
@@ -686,7 +639,7 @@ h1+.lead{margin-block-start:var(--s2)}
 .kgrid{display:grid;gap:var(--s2);grid-template-columns:repeat(var(--cols,1),minmax(0,1fr))}
 .kgrid[data-n="2"]{--cols:2}
 .kgrid[data-n="3"]{--cols:3}
-.kgrid[data-n="4"]{--cols:4}
+.kgrid[data-n="4"]{--cols:2}
 .kpick{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"icon n" "label label";align-items:center;align-content:start;gap:var(--s2);min-height:var(--tap);padding:10px 12px 12px;border:1.5px solid var(--line);border-radius:var(--r);background:var(--card);color:var(--ink);font-weight:700;font-size:15px;line-height:1.25;text-align:start;overflow-wrap:break-word;hyphens:auto;transition:border-color .12s,background-color .12s}
 .kpick .kic{grid-area:icon;width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:color-mix(in srgb,var(--kc) 14%,var(--card));color:var(--kc)}
 .kpick .kic .i{width:20px;height:20px}
@@ -697,7 +650,7 @@ h1+.lead{margin-block-start:var(--s2)}
 .kpick[aria-pressed="true"] .kic{background:var(--card)}
 .kpick[aria-pressed="true"] .n{color:inherit;opacity:.85}
 /* not enough room side by side: four tiles go two by two, and below that each tile becomes one row */
-@container (max-width:439px){.kgrid[data-n="4"]{--cols:2}}
+@container (min-width:440px){.kgrid[data-n="4"]{--cols:4}}
 @container (max-width:329px){
   .kgrid[data-n="3"]{--cols:1}
   .kgrid[data-n="3"] .kpick{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"icon label n";padding-block:7px}
@@ -1039,7 +992,7 @@ details.report summary{font-size:14px;color:var(--ink-2);cursor:pointer;display:
 @container (min-width:330px){.filters .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container (max-width:329px){.filters .seg.n3{grid-auto-flow:row}}
 @container (min-width:900px){.filters .tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.filters .tile{flex-direction:row;align-items:center;justify-content:flex-start;gap:var(--s2);min-height:44px;padding:6px 10px 6px 12px;font-size:15px}
+.filters .tile{flex-direction:row;align-items:center;justify-content:flex-start;gap:var(--s2);min-height:44px;padding-block:6px;padding-inline:12px 10px;font-size:15px}
 .filters .tile>.i{width:20px;height:20px}
 .filters .tile>span:not(.mk){flex:1 1 auto}
 .filters .tile>.mk{position:static;order:3;flex:none}
@@ -1135,3 +1088,58 @@ details.report summary{font-size:14px;color:var(--ink-2);cursor:pointer;display:
 /* The setup card sits on the page colour, not the board, so its errors use the theme's error red (#183). */
 .welcome .setup .err{color:var(--out)}
 .welcome .setup .in[aria-invalid="true"]{border-color:var(--out);box-shadow:inset 0 0 0 1px var(--out)}
+
+
+/* ---------- Sprint Dec 2026: contrast, tap targets, small layout fixes ---------- */
+/* Edges of things you type or switch need 3:1 against the page (WCAG 1.4.11). Chips and buttons carry a
+   text label, so they stay on --line. */
+:root{--field:#7C8A7F}
+:root[data-theme="dark"]{--field:#6F8A7A}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--field:#6F8A7A}}
+.in,.stepper,.fsort select{border-color:var(--field)}
+.in:focus{border-color:var(--ink)}
+.switch input{background:var(--field)}
+.switch input:checked{background:var(--board)}
+:root[data-theme="dark"] .switch input:checked{background:var(--yolk)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .switch input:checked{background:var(--yolk)}}
+.hero .locbar .in{border-color:var(--chalk)}
+.hero .in[aria-invalid="true"],.welcome .in[aria-invalid="true"]{border-color:#FFB4A3}
+.welcome .setup .in[aria-invalid="true"]{border-color:var(--out)}
+
+/* Focus ring: tomato disappears on the green board (2.5:1), so green surfaces get yolk (7.3:1) */
+.top :focus-visible,.tabs :focus-visible,.hero :focus-visible,.hm-board :focus-visible,.welcome :focus-visible,.toast :focus-visible{outline-color:var(--yolk)}
+.welcome .setup :focus-visible,.welcome .intro :focus-visible{outline-color:var(--focus)}
+
+/* Dark: the recipe picture tile needs an edge against the card */
+:root[data-theme="dark"] .rcard .art{background:var(--board-3)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .rcard .art{background:var(--board-3)}}
+
+/* Everything you can tap is at least 44px tall. Where the look shouldn't change, the tap area grows instead. */
+.btn.sm{min-height:44px}
+.tbtn{min-width:44px;justify-content:center}
+.swapbtn,.meal button.name,.pmore summary,.repform .chip,.shop .tip .at a,.hm-or a{min-height:44px}
+details.report summary,.pmore details.report summary{min-height:44px}
+.link{min-height:44px;margin-block:-2px}
+.toast .link{min-height:0;margin-block:0}
+.shop .price{min-height:44px;margin-block:-2px}
+.hm-change{padding-block:15px;margin-block:-15px;min-width:44px;text-align:end}
+.swapbtn,.meal button.name{margin-block:-2px}
+/* footer: links inside the sentence keep their size and get a taller tap area; the row of legal links is 44px tall */
+.foot a{position:relative}
+.foot a::after{content:"";position:absolute;inset:-9px -2px}
+.foot .legal a{display:inline-flex;align-items:center;min-height:44px;padding-block:0}
+.foot .legal a::after{content:none}
+/* a closed place row: the whole card is the name button's tap area (Directions stays on top) */
+.place:not(.open) .ptap::after{content:"";position:absolute;inset:0}
+
+/* Headings break into even lines, so no word is left alone on the last one */
+h1,h2,.hm-dname,.ft-h{text-wrap:balance}
+
+/* Budget: tighter Breakfast / Lunch / Dinner chips on phones, so more languages fit them on one row */
+@media (max-width:599px){.stack>.fg .chips.wrap{gap:6px}.stack>.fg .chips.wrap .chip{padding-inline:10px 12px}}
+
+/* Free food on phones: tighter kind chips, so the first place shows sooner */
+@media (max-width:599px){.ksubs{gap:6px}.ksub{padding-inline:10px 12px}.ksub:not([class*="kt-"]){padding-inline:14px}}
+
+/* One dollar amount doesn't need a field as wide as the page */
+#inc,#wk{max-width:16rem}
