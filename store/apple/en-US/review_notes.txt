@@ -21,7 +21,7 @@ Plenty Map helps people eat well for less. It is for anyone on a tight food budg
 - No login, payment, analytics, advertising or AI services.
 
 5. REGIONAL DIFFERENCES
-Cook, Budget and all 15 languages work the same everywhere. Find food and Benefits depend on the country: the United States has full listings and SNAP/WIC/school meal checks (most complete in San Diego County); the United Kingdom and Canada have food bank listings and their own benefit guidance. Elsewhere Find food shows few or no local listings. The app is not offered in mainland China.
+Cook, Budget and all 15 languages work the same everywhere. Find food and Benefits depend on the country: the United States has full listings and SNAP/WIC/school meal checks (most complete in San Diego County). The United Kingdom and Canada are not live yet: people there see a "coming soon" message. Elsewhere Find food shows no local listings. The app is not offered in mainland China.
 
 6. REGULATED CONTENT
 Plenty Map is an independent, non-government information service. It does not process benefit applications, collect benefit data, or give financial advice. The Benefits tab shows estimates from public USDA and state rules and links to the official agency, which alone decides eligibility; this is stated in the app. All listing data comes from public sources credited in the app and at plentymap.com/attributions. No protected third-party material is used.

@@ -1,5 +1,6 @@
-// Copies the web app into www/ for the phone apps. The apps carry everything except the map tiles,
-// which they read from our own site, so the app's CSP gets that one extra address.
+// Copies the web app into www/ for the phone apps. The apps carry the app and the San Diego data;
+// fresh and nationwide data come from our own site, so the app's CSP gets plentymap.com added
+// (the tiles and report hosts are already in the web CSP).
 import { cp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 

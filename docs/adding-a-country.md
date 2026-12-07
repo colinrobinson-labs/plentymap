@@ -16,8 +16,9 @@ region needs, then what a new country needs on top of that.
 ## A new US region (county or metro)
 
 1. **Food sites.** Use the food bank's own published pantry list as the main source. A partner
-   feed is the most trusted: the food bank's locator export, or a file they send us. Add a reader
-   in `tools/fetch-sources.mjs` with the source's name, URL and phone in `sources`. Other sources,
+   feed is the most trusted: the food bank's locator export, or a file they send us. Add the food
+   bank to `tools/pantry-sources.mjs` (rules in `docs/pantry-sources.md`); the weekly US build picks
+   it up. `tools/fetch-sources.mjs` is San Diego County only. Other sources,
    such as OpenStreetMap, rank below partner feeds and are flagged "call first" by default.
 2. **Freshness.** Each listing keeps the date the source last changed it, or the date we last saw
    it unchanged. Listings past the stale limit get flagged and sorted lower. Every card names its
@@ -28,8 +29,10 @@ region needs, then what a new country needs on top of that.
 5. **Benefits.** SNAP amounts are federal, with Alaska and Hawaii set separately. Income limits,
    apply links, phone numbers, WIC and Summer EBT are per state. Keep them in a state table with
    the source URL and an "as of" date next to every figure.
-6. **Map.** Use per-region tile files (PMTiles) built from the Protomaps daily build.
-7. **Check.** Run the audit scripts (layout, accessibility, offline) before the region goes live.
+6. **Map.** Nothing to do: one US street map (PMTiles, cut monthly by `tiles.yml` from the Protomaps
+   build) covers every region.
+7. **Check.** The QA suite (`qa/README.md`) covers layout, accessibility and offline. Run its listing
+   checks (`qa/scripts/data-checks.mjs`) on the new data before the region goes live.
 
 ## A new country
 
@@ -65,9 +68,9 @@ On top of the region steps:
 | Country registry | `js/country.js` | Currency, distance unit (mi in US/UK, km in Canada), time zone, help line, food bank finder, postcode parsing, regions, `countriesAt()` for GPS, `countriesOfPostcode()` for search |
 | Fetch | `tools/fetch-intl.mjs GB\|CA <raw>` | GB: Give Food API. CA: DataBC Food Banks, City of Vancouver free and low cost food programs. Both: OpenStreetMap (food banks, fridges, soup kitchens, branded supermarkets), GeoNames postcodes and places |
 | Build | `tools/build-intl.mjs GB\|CA <raw> <out>` | Same 0.5° cell format as `data/us`, plus `cc` and `tz` in every cell, `pc/` postcode files and `places/` |
-| Workflow | `.github/workflows/intl-data.yml` | Daily (Give Food's terms ask for fresh data). OpenStreetMap is cached and re-asked weekly. Saves to the `intldata` branch from `main` only; `site.yml` copies `gb/` and `ca/` into `/data/` |
+| Workflow | `.github/workflows/intl-data.yml` | Daily (Give Food's terms ask for fresh data). OpenStreetMap is cached and re-asked weekly. Saves to the `intldata` branch from `main` or `launch` only; `site.yml` copies `gb/` and `ca/` into `/data/` |
 | Benefits | `js/benefits/gb.js`, `js/benefits/ca.js` | Data with a source and as-of date for every figure, plus a `quickCheck()` each. `.github/workflows/links.yml` checks every link monthly |
-| Map tiles | `.github/workflows/tiles.yml` | One job per country. `TILE_COUNTRIES` repository variable picks which (default `us`). Files `gb-<day>-z14.pmtiles`, `ca-<day>-z13.pmtiles`, pointers `tiles-gb.json`, `tiles-ca.json` |
+| Map tiles | `.github/workflows/tiles.yml` | One job per country. `TILE_COUNTRIES` repository variable picks which (default `us gb ca`). Files `gb-<day>-z14.pmtiles`, `ca-<day>-z13.pmtiles`, pointers `tiles-gb.json`, `tiles-ca.json` |
 | Outlines | `tools/regions/gb.geojson`, `tools/regions/ca.geojson` | Rough polygons for the tile cut (leave out Ireland, France, the Channel Islands) |
 
 ### Postcodes and privacy

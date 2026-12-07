@@ -6,7 +6,7 @@ Everything the App Store and Google Play ask for lives here, so a listing change
 |---|---|
 | `apple/en-US/` | App Store Connect: name, subtitle, keywords, promotional text, description, URLs, review notes, TestFlight "What to test" |
 | `play/en-US/` | Google Play: title, short and full description |
-| `captions/` | Screenshot captions, one file per language |
+| `captions/` | Screenshot captions, one file per language (only `en.json` so far) |
 | `screenshots/` | JPEGs made by `tools/store-screenshots.mjs` from the real app (frozen data and clock) |
 
 `tools/check-store.mjs` runs in the apps workflow and fails if any text is over a store limit.
@@ -28,7 +28,7 @@ Make them again after a design change: `bash qa/build-site.sh _site && node qa/s
 
 ## App Store listing (`.github/workflows/store-apple.yml`)
 
-Actions → **App Store listing** → Run workflow sends the text in `apple/en-US/` and the iPhone 6.9" and iPad 13" screenshots to App Store Connect with fastlane deliver. It replaces the screenshots already there, never uploads a build and never submits for review. The same workflow's **testers** option (`tools/asc-testers.mjs`) makes the internal TestFlight group "Plenty Map team", gives it every build, and adds everyone on the App Store Connect team. The **submit for review** option (`tools/asc-submit.mjs`) waits for the newest build to finish processing, attaches it to the editable version (renaming that version to match package.json if needed), and sends it to App Review. Release is manual in App Store Connect, so approval publishes nothing. All options use the same `PM_ASC_KEY_ID` / `PM_ASC_KEY_P8` secrets as the iOS build.
+Actions → **App Store listing** → Run workflow sends the text in `apple/en-US/` and the iPhone 6.9" and iPad 13" screenshots to App Store Connect with fastlane deliver. It replaces the screenshots already there, never uploads a build and never submits for review. The same workflow's **testers** option (`tools/asc-testers.mjs`) makes the internal TestFlight group "Plenty Map team", gives it every build, and adds everyone on the App Store Connect team. The **submit for review** option (`tools/asc-submit.mjs`) waits for the newest build to finish processing, attaches it to the editable version (renaming that version to match package.json if needed), and sends it to App Review. Approval alone publishes nothing unless **release** was run. **release** (`tools/asc-release.mjs`) releases an approved version now, or sets a version still in review to go live as soon as Apple approves it. **replace build waiting for review** takes a version that is still in the queue with an older build out, attaches the newest processed build and sends it again; it leaves the version alone once Apple has started reviewing. **status** prints where the version, its builds and review submissions stand. All options use the same `PM_ASC_KEY_ID` / `PM_ASC_KEY_P8` secrets as the iOS build.
 
 ## Builds (`.github/workflows/apps.yml`)
 

@@ -13,13 +13,15 @@ Nobody has to run anything: GitHub Actions does it.
 | Nightly ~4am Pacific (`qa.yml`, full) | Full grid, outside links, listing data checks, visitor reports | Files issues, never blocks |
 | Weekly (scheduled Claude task) | A person-like review of the live site in several languages; files ease-of-use issues and sends Colin a short digest | No |
 
+The `qa.yml` site job also runs the unit tests (`node --test tests/*.test.mjs`) and the translation check (`tools/check-i18n.mjs`).
+
 Emergency: run **Site** by hand with "Emergency only: publish without the QA checks" ticked.
 
 ## What it checks
 
 **Every screen** (Cook, filters, a recipe, Budget, meal swap, Find food list/map/free/one place, Benefits and its result,
 Settings, Privacy, About, the language picker), **first run** (welcome in the phone's language, "Where are you?", a bad ZIP),
-and **trouble states** (listings fail to load, slow loading, unknown recipe, offline, a place outside San Diego, 404, privacy/support pages):
+and **trouble states** (listings fail to load, slow loading, unknown recipe, offline, a place outside the U.S., nationwide (non-San Diego) listings, 404, privacy/support pages):
 
 - page scrolls sideways; something sticks out past the edge
 - text cut off (ellipsis or hidden overflow) on buttons, links, labels, headings, chips; search hints wider than the box
