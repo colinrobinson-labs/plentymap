@@ -41,7 +41,7 @@ jobs:
         working-directory: qa
         timeout-minutes: 6
         run: npx playwright install chromium
-      # apt mirrors sometimes stall, so the .deb files are cached per runner image and installed offline when present
+      # apt mirrors sometimes stall, so the .deb files are cached per job and runner image (each job needs a slightly different set) and installed offline when present
       - name: Runner image
         id: img
         run: echo "v=${ImageOS:-x}-${ImageVersion:-x}" >> "$GITHUB_OUTPUT"
@@ -49,7 +49,7 @@ jobs:
         id: debs
         with:
           path: ~/apt-debs
-          key: apt-debs-${{ steps.img.outputs.v }}-v2
+          key: apt-debs-visual-${{ steps.img.outputs.v }}-v3
       - name: System libraries and fonts
         working-directory: qa
         timeout-minutes: 18
@@ -59,7 +59,7 @@ jobs:
         continue-on-error: true
         with:
           path: ~/apt-debs
-          key: apt-debs-${{ steps.img.outputs.v }}-v2
+          key: apt-debs-visual-${{ steps.img.outputs.v }}-v3
       - name: Build the site
         run: bash qa/build-site.sh _site
       - name: Get the approved screenshots
