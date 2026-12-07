@@ -70,7 +70,7 @@ function closePicker(back = true) {
   if (!pickerOpen) return;
   pickerOpen = false; removeEventListener("popstate", onPickerPop);
   const w = $("#welcome"); w.hidden = true; w.innerHTML = ""; w.classList.remove("over");
-  $("#app").inert = false; document.body.style.overflow = "";
+  setInert(false); document.body.style.overflow = "";
   if (back && history.state?.pmLang) history.back();
   $("#langbtn")?.focus();
 }
@@ -78,7 +78,7 @@ function onPickerPop() { closePicker(false); }
 function showWelcome(changing = false) {
   const w = $("#welcome"), app = $("#app");
   if (changing) {
-    pickerOpen = true; w.classList.add("over"); app.inert = true; document.body.style.overflow = "hidden";
+    pickerOpen = true; w.classList.add("over"); setInert(true); document.body.style.overflow = "hidden";
     history.pushState({ pmLang: 1 }, ""); addEventListener("popstate", onPickerPop);
   } else app.hidden = true;
   w.hidden = false;
@@ -131,7 +131,8 @@ async function showSetup() {
   $("#setup-h", w).focus();
   bindLoc("s", () => done());
   $("#s-skip", w).onclick = () => done();
-  function done() { store.set("setupDone", true); hideWelcome(); shell(); location.hash = "#/home"; route(); }
+  // a link someone shared (a recipe, a place) keeps its target; an empty address opens Home
+  function done() { store.set("setupDone", true); hideWelcome(); shell(); route(); }
 }
 
 /* A ZIP / neighborhood box plus a GPS button. Used in setup and on Find food. */
@@ -294,8 +295,16 @@ function shell() {
   $("#setbtn").setAttribute("aria-label", t("settings"));
   $("#skip").textContent = t("skip");
   $("#tabs").setAttribute("aria-label", t("nav_main")); $("#dtabs").setAttribute("aria-label", t("nav_main"));
-  document.title = "Plenty Map: " + t("tagline");
+  setTitle();
 }
+/* The tab or window title names the screen (or the open recipe), so history, tabs and screen readers can tell them apart */
+export function setTitle(name) {
+  name = String(name ?? $("#main h1")?.textContent ?? "").replace(/\s+/g, " ").trim();
+  document.title = name ? name + " · Plenty Map" : "Plenty Map: " + t("tagline");
+}
+/* While a sheet or the language list covers the app, nothing behind it can be reached, the skip link included */
+export function setInert(on) { $("#app").inert = on; const s = $("#skip"); if (s) s.inert = on; }
+const decode = s => { try { return decodeURIComponent(s); } catch { return s; } };
 
 /* Where an empty address lands: Home, unless the first tab opened on each of the last three visits was
    the same one; then that tab. Only those three tab names are kept, on this device; Settings > Clear forgets them. */
@@ -309,8 +318,11 @@ function habitTab() {
 }
 
 let current = null, cleanup = null, lastView = null;
+/* Has the person moved between screens inside the app on this visit? (Back then stays in the app.) */
+let moved = false;
+export const movedInApp = () => moved;
 export async function route() {
-  const parts = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
+  const parts = location.hash.replace(/^#\/?/, "").split("/").map(decode);
   let view = parts[0] || habitTab() || "home";
   if (!VIEWS[view]) view = "home";
   if (!parts[0] && view !== "home") history.replaceState(null, "", "#/" + view);
@@ -333,8 +345,14 @@ export async function route() {
   try { mod = await VIEWS[view](); } catch (e) { return failed(e); }
   if (current !== token) return;
   const changedView = view !== lastView; lastView = view;
-  try { cleanup = await mod.render(main, { view, args: parts.slice(1), changedView }); } catch (e) { return failed(e); }
-  if (current !== token) return;
+  // `alive` lets a slow screen stop once the person has moved on, so it can't paint over the one they chose
+  const alive = () => current === token;
+  let done;
+  try { done = await mod.render(main, { view, args: parts.slice(1), changedView, alive }); }
+  catch (e) { if (alive()) main.classList.remove("findmode", "homemode"); return failed(e); }
+  if (!alive()) { try { done?.(); } catch {} return; }
+  cleanup = done;
+  setTitle($("#sheet-h")?.textContent); // an open recipe names the page
   if (changedView) {
     window.scrollTo(0, 0);
     const h = $("h1", main);
@@ -366,8 +384,20 @@ function net() {
 // the name food money goes by where the person is (CalFresh in California, SNAP in most states)
 const syncSnap = () => { VARS.snap = programName(); };
 syncSnap(); addEventListener("pm:loc", syncSnap);
+/* Ask for the text font this language uses while its words are still loading, so it is ready when they show.
+   (Arabic, Dari, Pashto, Chinese and Korean use the phone's own fonts: nothing to fetch.) */
+const NOTO = { vi: ["noto-latin", "noto-vietnamese"], ru: ["noto-latin", "noto-cyrillic"], uk: ["noto-latin", "noto-cyrillic"] };
+function preloadFont(code) {
+  const sys = ["ar", "fa-AF", "ps", "zh-Hans", "zh-Hant", "ko"].includes(code);
+  for (const f of sys ? [] : NOTO[code] || ["figtree-latin"]) {
+    const l = document.createElement("link");
+    l.rel = "preload"; l.as = "font"; l.type = "font/woff2"; l.crossOrigin = "anonymous"; l.href = `fonts/${f}.woff2`;
+    document.head.appendChild(l);
+  }
+}
 async function boot() {
   applyTheme();
+  preloadFont(LANG[S.lang] ? S.lang : guessLang());
   matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", applyTheme);
   if (!S.lang) { await loadLang(guessLang()); S.lang = null; showWelcome(); }
   else {
@@ -375,7 +405,7 @@ async function boot() {
     if (!S.loc && !store.get("setupDone")) showSetup();
     else { hideWelcome(); shell(); route(); }
   }
-  addEventListener("hashchange", () => { if (!$("#app").hidden) route(); });
+  addEventListener("hashchange", () => { moved = true; if (!$("#app").hidden) route(); });
   addEventListener("online", net); addEventListener("offline", net); net();
   if ("serviceWorker" in navigator && !native() && (location.protocol === "https:" || location.hostname === "localhost")) {
     const hadSW = !!navigator.serviceWorker.controller;

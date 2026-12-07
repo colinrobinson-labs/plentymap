@@ -1,6 +1,6 @@
 /* The map: MapLibre + a US PMTiles file from our tiles host, and glyphs from our own site.
    Loaded only when someone opens the map, so the app shell stays small. */
-import { t, esc } from "./core.js";
+import { t } from "./core.js";
 import { CONFIG, TILES } from "./config.js";
 import { KIND_GLYPH, KCOL } from "./glyphs.js";
 

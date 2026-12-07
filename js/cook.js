@@ -1,7 +1,7 @@
 /* Cook: recipes that fit your kitchen, budget, comfort level and home cooking. */
-import { S, save, t, esc, $, $$, ico, dish, mark, money, num, rt, recipeInLang, activeCuisine, langDefaultCuisine, shareThing, toast, announce } from "./core.js";
+import { S, save, t, esc, $, $$, ico, dish, mark, money, num, rt, recipeInLang, activeCuisine, langDefaultCuisine, shareThing, shareBase, toast, announce } from "./core.js";
 import { food, canCook, dietOk, contains, dietNotes, sodium, AVOIDS, facts, perServing, missing, qty, name, rank, CUISINES, price, cuisineMatch } from "./food.js";
-import { foot } from "./app.js";
+import { foot, setInert, movedInApp } from "./app.js";
 
 let FD;
 const BUDGETS = [0, 1, 1.5, 2.5];
@@ -169,10 +169,10 @@ function keepBox(r) {
   if ((!S.fridge || !S.kit.length) && r.ing.some(([id]) => FD.ing[id].u === "can")) out.push(t("canopener_tip"));
   return out.length ? `<div class="notice dietbox">${ico("snow")}<div>${out.map(x => `<p>${esc(x)}</p>`).join("")}</div></div>` : "";
 }
-let wake = null, lastFocus = null;
+let wake = null, lastFocus = null, sheetWasOpen = false;
 async function setWake(on, btn) {
   try {
-    if (on && "wakeLock" in navigator) { wake = await navigator.wakeLock.request("screen"); wake.addEventListener("release", () => btn?.setAttribute("aria-pressed", "false")); }
+    if (on && "wakeLock" in navigator) { wake = await navigator.wakeLock.request("screen"); const w = wake; w.addEventListener("release", () => { if (wake === w) wake = null; $("#wake")?.setAttribute("aria-pressed", "false"); }); }
     else { await wake?.release(); wake = null; }
     btn?.setAttribute("aria-pressed", String(!!wake));
   } catch { toast(t("wake_failed")); }
@@ -233,10 +233,10 @@ function openSheet(id) {
   </div>`;
   document.body.appendChild(el);
   document.body.style.overflow = "hidden";
-  $("#app").inert = true;
+  setInert(true);
   paintBody();
   $("#sheet-h", el).focus();
-  $("#sclose", el).onclick = () => history.length > 1 && /#\/cook\//.test(location.hash) ? history.back() : (location.hash = "#/cook");
+  $("#sclose", el).onclick = () => movedInApp() && history.length > 1 && /#\/cook\//.test(location.hash) ? history.back() : (location.hash = "#/cook");
   el.addEventListener("click", e => { if (e.target === el) $("#sclose", el).click(); });
   el.addEventListener("keydown", e => { if (e.key === "Escape") $("#sclose", el).click(); });
   $("#ssave", el).onclick = e => {
@@ -245,18 +245,22 @@ function openSheet(id) {
   };
   $("#sshare", el).onclick = () => {
     const lines = [tx.t, "", ...r.ing.map(([iid, q]) => `• ${qty(iid, q)} ${name(iid)}`), "", ...tx.s.map((s, i) => `${i + 1}. ${s}`)];
-    shareThing({ title: tx.t, text: lines.join("\n"), url: location.origin + location.pathname + "#/cook/" + id });
+    shareThing({ title: tx.t, text: lines.join("\n"), url: shareBase() + "#/cook/" + id });
   };
 }
 function closeSheet(silent) {
   const el = $("#sheet");
-  if (el) { el.remove(); document.body.style.overflow = ""; $("#app").inert = false; if (wake) setWake(false); }
-  if (!silent && lastFocus?.isConnected) lastFocus.focus({ preventScroll: true });
+  if (el) { el.remove(); document.body.style.overflow = ""; setInert(false); if (wake) setWake(false); }
+  if (!silent && lastFocus?.isConnected && lastFocus !== document.body) lastFocus.focus({ preventScroll: true });
+  // opened straight from a link, there is no card to go back to: land on the page heading
+  else if (!silent && (el || sheetWasOpen) && (!document.activeElement || document.activeElement === document.body)) { const h = $("#main h1"); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }
+  sheetWasOpen = silent && (!!el || sheetWasOpen);
   if (!silent) lastFocus = null;
 }
 
-export async function render(main, { args, changedView }) {
+export async function render(main, { args, changedView, alive }) {
   FD = await food();
+  if (alive && !alive()) return;
   if (changedView || !$("#rlist")) {
     main.innerHTML = `
       <h1 class="disp">${esc(t("cook_h"))}</h1>

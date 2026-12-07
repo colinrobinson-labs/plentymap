@@ -1,7 +1,7 @@
 /* Help: urgent numbers, a private quick check for SNAP (CalFresh in California), WIC and more, and
    plain-language program cards. San Diego County gets its local programs and numbers; everywhere else
    gets the state's own SNAP office, limits and links, plus the national programs. */
-import { S, t, esc, $, $$, ico, money, num, telHref, openOut, announce } from "./core.js";
+import { S, t, esc, $, $$, ico, money, num, telHref, bindOut, announce } from "./core.js";
 import { SUN_BUCKS, LINKS, PHONES, AS_OF, STATES, ASSETS, stateName, HOTLINE, LIFELINE, ONLINE, SAVE_LINKS as SL, estimate, parseMoney } from "./benefits.js";
 import { kidsSection, bindKids } from "./kids.js";
 import { region, stateOf } from "./region.js";
@@ -178,9 +178,13 @@ function moreUS() {
       ${prog("scam", t("scam_h"), "", esc(t("scam_p")))}`;
 }
 
-export async function render(main) {
-  A = await region();
+export async function render(main, { alive } = {}) {
+  const area = await region();
+  if (alive && !alive()) return;
+  A = area;
   if (!A.partner) A.st ||= stateOf();
+  const kidsHtml = await kidsSection(A.partner ? "CA" : A.st);
+  if (alive && !alive()) return;
   const q = Q || { n: Math.max(1, S.hh.a + S.hh.k), inc: "", w: { senior: S.senior } };
   const ck = k => `<label class="check"><input type="checkbox" data-w="${k}" ${q.w[k] ? "checked" : ""}><span>${esc(t("w_" + k))}</span></label>`;
   main.innerHTML = `
@@ -212,7 +216,7 @@ export async function render(main) {
       ${prog("scam", t("scam_h"), "", esc(t("scam_p")))}` : moreUS()}
     </div>
     ${saveMore()}
-    ${await kidsSection(A.partner ? "CA" : A.st)}
+    ${kidsHtml}
     <p class="tiny mute gap-t">${esc(t("figures_asof", { d: AS_OF }))}</p>
     ${foot()}`;
   bindKids(main, A.partner ? "CA" : A.st);
@@ -230,6 +234,4 @@ export async function render(main) {
   if (Q) $("#inc").value = Q.raw;
   bindOut(main);
 }
-function bindOut(root) {
-  $$("a[data-out]", root).forEach(a => a.addEventListener("click", e => { e.preventDefault(); openOut(a.href); }));
-}
+

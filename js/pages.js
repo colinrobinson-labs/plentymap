@@ -1,7 +1,7 @@
 /* Settings, Privacy and About. */
 import { S, save, store, t, esc, $, ico, toast, LANG, VERSION, dateFmt, locLabel } from "./core.js";
 import { foot, showWelcome, applyTheme, locForm, bindLoc, legalUrl } from "./app.js";
-import { region } from "./region.js";
+import { region, setLoc } from "./region.js";
 import { CONFIG } from "./config.js";
 import { AS_OF } from "./benefits.js";
 
@@ -30,7 +30,7 @@ function settings(main) {
     ${foot()}`;
   $("#chlang").onclick = () => showWelcome(true);
   bindLoc("st", () => { toast(t("area_saved")); settings(main); });
-  $("#clrloc")?.addEventListener("click", () => { S.loc = null; store.del("loc"); toast(t("area_forgot")); settings(main); });
+  $("#clrloc")?.addEventListener("click", () => { setLoc(null); store.del("loc"); toast(t("area_forgot")); settings(main); });
   $("#senior").onchange = e => { S.senior = e.target.checked; save("senior"); };
   main.querySelectorAll("[data-th]").forEach(b => b.onclick = () => {
     S.theme = b.dataset.th; save("theme"); applyTheme();
@@ -63,9 +63,12 @@ function privacy(main) {
   </div>${foot()}`;
 }
 
-async function about(main) {
+async function about(main, alive) {
   const R = await region();
-  const built = dateFmt(new Date(R.built), { year: "numeric", month: "long", day: "numeric" });
+  if (alive && !alive()) return;
+  // the area's files didn't load (offline, first visit): the page still opens, without the date
+  const when = R.built ? new Date(R.built) : null;
+  const built = when && !isNaN(when) ? dateFmt(when, { year: "numeric", month: "long", day: "numeric" }) : "…";
   main.innerHTML = `<div class="prose">
     <h1 class="disp">${esc(t("about"))}</h1>
     <p class="lead">${esc(t("ab_lead"))}</p>
@@ -86,8 +89,8 @@ async function about(main) {
   </div>${foot()}`;
 }
 
-export async function render(main, { view }) {
+export async function render(main, { view, alive }) {
   if (view === "settings") return settings(main);
   if (view === "privacy") return privacy(main);
-  return about(main);
+  return about(main, alive);
 }

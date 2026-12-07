@@ -1,7 +1,7 @@
 /* Plenty Map core: state, device-only storage, i18n, formatting, icons, small UI helpers.
    Nothing here talks to any server except our own static files. */
 
-import { MARKET } from "./config.js";
+import { MARKET, SITE } from "./config.js";
 export const VERSION = "1.0.0";
 // The computer layout (tabs in the top bar, Find's list beside its map). It also takes in screens a bit
 // narrower than 960px when they are tall enough, like an unfolded iPhone Duo held sideways (951 x 669),
@@ -75,19 +75,21 @@ export const activeCuisine = () => S.cuisine || langDefaultCuisine();
 /* ---------- i18n ---------- */
 let STR = {}, EN = {}, REC = {}, REC_EN = {};
 const cache = {};
-const SITE = "https://plentymap.com/"; // keep in step with js/config.js
-async function getJSON(url) {
-  if (cache[url]) return cache[url];
+// One request per file per visit: callers share the promise, and a failed load is forgotten so the next try can work.
+function getJSON(url) {
+  return (cache[url] ||= loadJSON(url).catch(err => { delete cache[url]; throw err; }));
+}
+async function loadJSON(url) {
   // Phone apps ship with a copy of the data and pick up the nightly update from our site when online.
   if (/^data\//.test(url) && window.Capacitor?.isNativePlatform?.()) {
     try {
-      const r = await fetch(SITE + url, { cache: "no-cache", signal: AbortSignal.timeout(6000) });
-      if (r.ok) return (cache[url] = await r.json());
+      const r = await fetch(SITE + url, { cache: "no-cache", signal: AbortSignal.timeout?.(6000) });
+      if (r.ok) return await r.json();
     } catch { /* offline or site down: use the copy inside the app */ }
   }
   const r = await fetch(url, { cache: "no-cache", signal: AbortSignal.timeout?.(15000) });
   if (!r.ok) throw new Error(url + " " + r.status);
-  return (cache[url] = await r.json());
+  return r.json();
 }
 export async function loadLang(code) {
   if (!LANG[code]) code = "en";
@@ -154,7 +156,8 @@ export const money = (v, cents = true) => {
   // kept on one line with its number
   return f.formatToParts(v).map(p => p.type === "currency" && /[A-Za-z]/.test(p.value) ? iso(p.value.replace(/^[A-Za-z]+(?=\W)/, "")) : p.type === "literal" ? p.value.replace(/\s/g, "\u00a0") : p.value).join("");
 };
-export function dateFmt(d, o) { return new Intl.DateTimeFormat(S.lang + "-u-nu-latn", { timeZone: "America/Los_Angeles", ...o }).format(d); }
+const DF = {};
+export function dateFmt(d, o) { const k = S.lang + JSON.stringify(o || 0); return (DF[k] ||= new Intl.DateTimeFormat(S.lang + "-u-nu-latn", { timeZone: "America/Los_Angeles", ...o })).format(d); }
 export const dayName = (wd, style = "long") => dateFmt(new Date(Date.UTC(2024, 0, 7 + wd, 20)), { weekday: style }); // 2024-01-07 was a Sunday
 export function timeFmt(hhmm) {
   const [h, m] = hhmm.split(":").map(Number);
@@ -181,7 +184,8 @@ let toastT;
 export function toast(msg, act) {
   document.querySelector(".toast")?.remove();
   const d = document.createElement("div");
-  d.className = "toast"; d.setAttribute("role", "status"); d.textContent = msg;
+  d.className = "toast"; d.textContent = msg;
+  announce(msg); // a node added with its text already in it is skipped by many screen readers
   // an optional link, e.g. to where the thing just went
   if (act) {
     const a = document.createElement(act.href ? "a" : "button");
@@ -222,6 +226,8 @@ export const native = () => window.Capacitor?.isNativePlatform?.() ? window.Capa
 /* Native plugins are reached through the Capacitor bridge; no npm bundle needed in the web code. */
 const PLUG = {};
 const plugin = name => { const C = native(); if (!C) return null; return (PLUG[name] ||= C.Plugins?.[name] || C.registerPlugin?.(name) || null); };
+/* Where a shared link points: the public site, also from inside the phone apps (whose own address is local) */
+export const shareBase = () => native() ? SITE : location.origin + location.pathname;
 export async function shareThing({ title, text, url }) {
   try {
     const Sh = plugin("Share");
@@ -279,4 +285,8 @@ export function openOut(url) {
   const B = plugin("Browser");
   if (B && /^https:/.test(url)) return B.open({ url });
   window.open(url, "_blank", "noopener,noreferrer");
+}
+/* Wire every outside link under `root`. Safe to call again on the same links: each keeps a single handler. */
+export function bindOut(root) {
+  for (const a of root.querySelectorAll("a[data-out]")) a.onclick = e => { e.preventDefault(); openOut(a.href); };
 }

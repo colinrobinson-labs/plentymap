@@ -1,6 +1,6 @@
 /* Home: what Plenty Map is, with real things up front. Tonight's dinner with its price, places near
    you that are open now or soon, and a menu of the four tabs with what each one holds. */
-import { S, t, esc, $, ico, dish, money, num, rt, miles, dist, timeFmt, dateFmt, tidyCaps, activeCuisine, locLabel } from "./core.js";
+import { S, t, esc, $, ico, dish, money, rt, miles, dist, timeFmt, dateFmt, tidyCaps, activeCuisine, locLabel } from "./core.js";
 import { food, canCook, dietOk, perServing, slotOf } from "./food.js";
 import { region } from "./region.js";
 import { nextTimes, todayISO } from "./hours.js";
@@ -157,12 +157,14 @@ function menu(FD, N) {
 }
 
 /* ---------- page ---------- */
-export async function render(main) {
-  main.classList.add("homemode");
+export async function render(main, { alive } = {}) {
   const [FD, R] = await Promise.all([food(), S.loc ? region().catch(() => null) : null]);
+  if (alive && !alive()) return;
+  main.classList.add("homemode");
   const N = S.loc && R?.covered !== false && R ? nearby(R) : null;
   const where = esc(placeName(R));
-  const day = dateFmt(new Date(), { weekday: "long" });
+  // today's name by the phone's own clock (listing times further down keep each place's time zone)
+  const day = new Intl.DateTimeFormat(S.lang + "-u-nu-latn", { weekday: "long" }).format(new Date());
   main.innerHTML = `<div class="home">
     <section class="hm-board">
       <p class="hm-kicker">${where ? `<span>${where}</span><span aria-hidden="true">·</span>` : ""}<span>${esc(day)}</span></p>
