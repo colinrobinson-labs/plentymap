@@ -18,6 +18,7 @@ const ID_RE = /^[a-z0-9][a-z0-9_.:-]{1,79}$/i;
 const PER_LISTING_DAY = 20;   // more than this for one listing in one day is noise
 const PER_DAY = 3000;         // the whole site, per day; far above real use
 const NOTE_MAX = 280;
+const BODY_MAX = 2000;       // bytes; the largest real report is under 1,500
 
 const today = () => new Date().toISOString().slice(0, 10);
 const daysAgo = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
@@ -50,8 +51,11 @@ export function cleanNote(s) {
 async function add(req, env) {
   if (!ORIGINS.has(req.headers.get("Origin") || "")) return res(req, 403);
   if (!(req.headers.get("Content-Type") || "").startsWith("application/json")) return res(req, 415);
+  // a report is a few hundred bytes: turn away anything that says it is bigger before reading it
+  const declared = Number(req.headers.get("Content-Length"));
+  if (declared > BODY_MAX) return res(req, 413);
   const raw = await req.text();
-  if (raw.length > 2000) return res(req, 413);
+  if (raw.length > BODY_MAX) return res(req, 413);
   let b;
   try { b = JSON.parse(raw); } catch { return res(req, 400); }
   const lid = String(b?.id || ""), kind = String(b?.k || "");

@@ -22,6 +22,7 @@ on:
       - "tools/fetch-extra.mjs"
       - "tools/build-extra.mjs"
       - "tools/check-reports.mjs"
+      - "tools/lib-reports.mjs"
       - "tools/check-kids.mjs"
       - "tools/save-extradata.sh"
       - ".github/workflows/extra-data.yml"
