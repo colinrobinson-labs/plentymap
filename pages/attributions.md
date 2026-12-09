@@ -45,7 +45,7 @@ These sources are used as Plenty Map opens in Canada.
 
 ## Recipes, prices and deals
 
-Every recipe in Plenty Map was written for Plenty Map. Typical store-brand prices are estimates based on stores' public prices on the dates shown in the app. Restaurant and store deals, including kids-eat-free offers, are taken from each business's own public announcements. Store and restaurant names and brands belong to their owners and are used only to identify them. They don't endorse Plenty Map.
+Every recipe in Plenty Map was written for Plenty Map. Typical store-brand prices are estimates based on stores' public prices on the dates shown in the app. Kids-eat-free offers are gathered from public deal round-ups ([Fabulessly Frugal](https://fabulesslyfrugal.com/kids-eat-free-deals/) and [Hip2Save](https://hip2save.com/deals/kids-eat-free/)) and checked against those round-ups every week. Offers change by location, so confirm with the restaurant before you go. Store and restaurant names and brands belong to their owners and are used only to identify them. They don't endorse Plenty Map.
 
 ## Software
 

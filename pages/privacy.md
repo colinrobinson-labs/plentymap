@@ -5,7 +5,7 @@
 ## The short version
 
 - **No accounts, no ads, no tracking.** There are no analytics, advertising or tracking tools in Plenty Map, no tracking cookies, and we never sell or share information about you.
-- **What you enter stays on your device.** Your language, area, budget, saved places, recipes and shopping list are kept on your phone or computer, not sent to us.
+- **What you enter stays on your device.** Your language, area, budget, saved recipes and shopping list are kept on your phone or computer, not sent to us.
 - **Your location never leaves your device.** Plenty Map uses it there to sort places by distance.
 - **We receive very little:** the problem reports you choose to send (with no name or contact details), emails you choose to write, and the basic technical details any website's servers see when they send you a page.
 
@@ -37,7 +37,7 @@ To be useful, Plenty Map remembers some things **on your own device only**, usin
 
 - the language and settings you choose (such as theme, kitchen equipment and how much you like to cook);
 - the area you choose for listings;
-- your weekly budget, meal plan, shopping list, prices you edit, and saved places and recipes;
+- your weekly budget, meal plan, shopping list, prices you edit, and saved recipes;
 - copies of the app and of the listings for your area, so it works offline.
 
 This information is never sent to us or anyone else. We store it only because you asked the app to remember it, so no cookie banner is needed. You can erase all of it at any time with **Settings → Erase everything**, by clearing this site's data in your browser, or by uninstalling the app.
@@ -57,7 +57,7 @@ When you tap **Directions**, Plenty Map opens your phone's maps app (such as App
 Like every website and online app, Plenty Map has to send files to your device over the internet. When it does, the servers delivering those files receive the technical details needed to do that: your device's IP address, the type of device and browser, the time, and which file was requested (for example, the listings for a region, or a piece of the map).
 
 - **Cloudflare, Inc.** delivers our website, app files and map tiles (tiles.plentymap.com), and protects them from attacks.
-- **GitHub, Inc.** stores our public source code and may deliver some website files while we finish moving our hosting to Cloudflare.
+- **GitHub, Inc.** stores our public source code.
 
 These providers act on our behalf. They keep short-lived logs of these requests for security and to keep their service running, as described in the [Cloudflare Privacy Policy](https://www.cloudflare.com/privacypolicy/) and the [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). **We don't access or use these logs to identify or track anyone**, and we haven't turned on any analytics, logging exports or tracking features. We don't set cookies, and we've left off the provider features that would set them (such as bot challenges).
 
