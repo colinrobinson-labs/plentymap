@@ -64,3 +64,14 @@ test("each data file is asked for once, even by callers that overlap", async () 
   await Promise.all([region({ ...DC, st: "DC" }), region({ ...VA, st: "VA" }), findPlace("60601")]);
   assert.equal(fetched.length, before, "everything was already loaded");
 });
+
+test("a shared place link carries the place's own rough spot, and old links still read", async () => {
+  const { readPlaceLink, placeTag } = await import("../js/region.js");
+  assert.equal(placeTag({ lat: 32.75938, lon: -117.07136 }), "@32.76,-117.07");
+  assert.equal(placeTag({}), "");
+  assert.deepEqual(readPlaceLink("fsd-67242900@32.76,-117.07"), { id: "fsd-67242900", lat: 32.76, lon: -117.07 });
+  assert.deepEqual(readPlaceLink("fsd-67242900"), { id: "fsd-67242900" }, "a link from before this change");
+  assert.deepEqual(readPlaceLink("gpfb-1fJPIU:Mott Food Pantry|@46.37,-102.33"), { id: "gpfb-1fJPIU:Mott Food Pantry|", lat: 46.37, lon: -102.33 });
+  assert.deepEqual(readPlaceLink("who@example@1,2").id, "who@example", "only the last @ is read as the spot");
+  assert.deepEqual(readPlaceLink("x@999,999"), { id: "x@999,999" }, "numbers that aren't a place on Earth are ignored");
+});

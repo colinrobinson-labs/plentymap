@@ -1,7 +1,7 @@
 /* Find food: free groceries, senior boxes, meals, fridges, cheap grocery stores, farmers markets
    and SNAP restaurants near a ZIP or the phone's location. All from our own area files. */
 import { S, t, esc, $, $$, ico, mark, num, dateFmt, timeFmt, miles, dist, tidyCaps, telHref, safeUrl, shareThing, shareBase, openOut, bindOut, activeCuisine, store, locLabel, DESK } from "./core.js";
-import { region } from "./region.js";
+import { region, placeTag, readPlaceLink } from "./region.js";
 import { nextTimes, todayISO } from "./hours.js";
 import { locForm, bindLoc, foot } from "./app.js";
 import { kindIcon } from "./glyphs.js";
@@ -43,7 +43,7 @@ const F = {
 };
 
 // reportMod (imported above): the private "report a problem" form, reportUI(s) and bindReport(root)
-let R, mapApi = null, mapMod = null, focusId = null, openId = null;
+let R, mapApi = null, mapMod = null, focusId = null, openId = null, AWAY = null;
 const catOf = id => CATS.find(c => c.id === id) || CATS[0];
 // The category picker shows every option at once, no sideways scrolling: the main kinds of place as equal tiles,
 // and the kinds inside the chosen one as chips under them (only when there is more than one to pick from)
@@ -99,7 +99,7 @@ function pool(cat) {
 }
 function candidates() {
   const cat = catOf(F.cat);
-  const here = S.loc || MID;
+  const here = AWAY || S.loc || MID;
   const sort = sortsFor(cat).includes(F.sort) ? F.sort : sortsFor(cat)[0];
   let list = pool(cat);
   for (const s of list) s._m = dist(here.lat, here.lon, s.lat, s.lon);
@@ -186,7 +186,7 @@ function priceLevel(s) {
 function statusLine(s, next, free, showKind) {
   const parts = [];
   if (showKind) parts.push(`<span>${esc(t("kind_" + s.k))}</span>`);
-  if (S.loc) parts.push(`<span class="dist">${esc(miles(s._m))}</span>`);
+  if (S.loc && !AWAY) parts.push(`<span class="dist">${esc(miles(s._m))}</span>`);
   if (s.k === "store") { const p = priceLevel(s); if (p) parts.push(p); }
   return parts.join(`<span class="sep" aria-hidden="true">·</span>`);
 }
@@ -286,9 +286,10 @@ function catNote() {
 
 /* Fewer than 8 free food places within about 15 miles: the list is probably missing some */
 function thinHere() {
-  if (R.partner || S.loc?.lat == null) return !R.partner;
+  const L = AWAY || S.loc;
+  if (R.partner || L?.lat == null) return !R.partner;
   let n = 0;
-  for (const x of R.sites) if (FREE.includes(x.k) && dist(S.loc.lat, S.loc.lon, x.lat, x.lon) <= 24000 && ++n >= 8) return false;
+  for (const x of R.sites) if (FREE.includes(x.k) && dist(L.lat, L.lon, x.lat, x.lon) <= 24000 && ++n >= 8) return false;
   return true;
 }
 
@@ -315,7 +316,7 @@ function paintList() {
   $("#more")?.addEventListener("click", () => { F.shown += PAGE; paintList(); $(`#flist li:nth-child(${F.shown - PAGE + 1}) .ptap`)?.focus(); });
   bindRows(box);
   reportMod?.bindReport?.(box);
-  if (mapApi) { mapApi.update(list.slice(0, 150), S.loc); mapApi.select(focusId); }
+  if (mapApi) { mapApi.update(list.slice(0, 150), AWAY ? null : S.loc); mapApi.select(focusId); }
 }
 
 function bindRows(box) {
@@ -377,7 +378,7 @@ function shareSite(s) {
   if (!s) return;
   const next = FREE.includes(s.k) ? soon(s)[0] : null;
   const text = [s.n, [s.a, s.c].filter(Boolean).join(", "), next ? whenText(next) : "", s.ph].filter(Boolean).join("\n");
-  shareThing({ title: s.n, text, url: shareBase() + "#/find/" + encodeURIComponent(s.id) });
+  shareThing({ title: s.n, text, url: shareBase() + "#/find/" + encodeURIComponent(s.id) + placeTag(s) });
 }
 
 function chip(id, label, on, attr = "data-cat", kind = "") {
@@ -402,7 +403,7 @@ async function mountOnce(box, gen) {
   try {
     mapMod ||= await import("./map.js");
     const api = await mapMod.mountMap(box, {
-      center: S.loc || MID,
+      center: AWAY || S.loc || MID,
       onSelect: id => {
         if (phone()) { select(id); mapCard(id); return; }
         // on a computer, open the row beside the map
@@ -434,13 +435,21 @@ function setView(v) {
 
 export async function render(main, { args, alive }) {
   main.innerHTML = `<p class="mute">${esc(t("loading"))}</p>`;
-  const area = await region();
+  let area = await region();
   if (alive && !alive()) return;
+  // a shared place outside this person's own area: show that place's area for this visit, saved area untouched
+  AWAY = null;
+  const link = args[0] && args[0] !== "in" ? readPlaceLink(args[0]) : null;
+  if (link && !area.byId.has(link.id) && !area.byId.has(args[0]) && link.lat != null) {
+    const far = await region({ lat: link.lat, lon: link.lon }).catch(() => null);
+    if (alive && !alive()) return;
+    if (far?.byId.has(link.id)) { area = far; AWAY = { lat: link.lat, lon: link.lon }; }
+  }
   R = area;
   // #/find/in/<category> opens a category, e.g. links from Budget and Benefits to free food
   if (args[0] === "in" && CATS.some(c => c.id === args[1])) { F.cat = args[1]; store.set("fcat", F.cat); F.shown = PAGE; }
   else if (args[0]) {
-    const s = R.byId.get(args[0]);
+    const s = R.byId.get(args[0]) || R.byId.get(link.id);
     if (s) { focusId = s.id; F.cat = !FREE_ALL.includes(s.k) ? s.k : s.k === "senior" && !S.senior ? "senior" : "free"; F.today = F.walk = F.drive = false; }
   }
   const wide = matchMedia(DESK);
@@ -449,7 +458,7 @@ export async function render(main, { args, alive }) {
   <div class="findapp">
     <div class="fside">
       <section class="hero findhero${S.loc ? " has-loc" : ""}" aria-labelledby="find-h">
-        <h1 class="disp" id="find-h">${esc(S.loc ? t("find_h_near", { p: locLabel() }) : t("find_h"))}</h1>
+        <h1 class="disp" id="find-h">${esc(S.loc && !AWAY ? t("find_h_near", { p: locLabel() }) : t("find_h"))}</h1>
         <p id="find-p">${esc(t(R.partner ? "find_p" : "us_find_p"))}</p>
         ${locForm("f", S.loc?.src === "gps" ? "" : S.loc?.label || "")}
         <p class="small" id="f-msg" role="status"></p>
@@ -530,7 +539,7 @@ export async function render(main, { args, alive }) {
   wide.addEventListener("change", onWide);
   // a new place can mean a new area: load it, then repaint everything that depends on it
   const onLoc = async () => {
-    R = await region(); F.shown = PAGE;
+    AWAY = null; R = await region(); F.shown = PAGE;
     if (!$("#flist")) return;
     $("#find-p").textContent = t(R.partner ? "find_p" : "us_find_p");
     $("#fdata").innerHTML = dataNote();

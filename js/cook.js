@@ -1,6 +1,6 @@
 /* Cook: recipes that fit your kitchen, budget, comfort level and home cooking. */
 import { S, save, t, esc, $, $$, ico, dish, mark, money, num, rt, recipeInLang, activeCuisine, langDefaultCuisine, shareThing, shareBase, toast, announce } from "./core.js";
-import { food, canCook, dietOk, contains, dietNotes, sodium, AVOIDS, facts, perServing, missing, qty, name, rank, CUISINES, price, cuisineMatch } from "./food.js";
+import { food, canCook, dietOk, contains, dietNotes, sodium, AVOIDS, facts, perServing, missing, qty, name, rank, CUISINES, price, cuisineMatch, priceNote } from "./food.js";
 import { foot, setInert, movedInApp } from "./app.js";
 
 let FD;
@@ -215,7 +215,7 @@ function openSheet(id) {
         <button class="btn" type="button" id="wake" aria-pressed="${!!wake}">${ico("screen")} ${esc(t("keep_on"))}</button>
         <button class="btn ghost" type="button" id="print">${ico("print")} ${esc(t("print"))}</button>
       </div>
-      <p class="tiny mute">${esc(t("price_note"))}</p>
+      <p class="tiny mute">${esc(priceNote())}</p>
       <p class="soon">${ico("clock", "i sm")}<span>${esc(t("soon_prices"))}</span></p>`;
     $$("[data-sv]", el).forEach(b => b.onclick = () => { sv = Math.max(1, Math.min(24, sv + +b.dataset.sv)); paintBody(); el.querySelector(`[data-sv="${b.dataset.sv}"]`).focus(); });
     $("#addlist", el).onclick = () => { S.extra[id] = (S.extra[id] || 0) + sv; save("extra"); toast(t("added_list"), { href: "#/budget", label: t("tab_budget") + " ›", go: () => { S.jumpList = true; } }); };

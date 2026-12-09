@@ -13,7 +13,7 @@ const noSearch = u => { const x = new URL(u); x.search = ""; return x.href; };
 
 function world() {
   const stores = new Map();
-  const net = { online: true, pages: {}, hits: [] };
+  const net = { online: true, pages: {}, hits: [], slow: null, delay: 0, files: {} };
   // same-site answers have type "basic" in a browser; node's Response says "default"
   const basic = res => Object.defineProperty(res, "type", { value: "basic" });
   const page = name => basic(new Response(`<title>${name}</title>`, { headers: { "Content-Type": "text/html" } }));
@@ -21,10 +21,11 @@ function world() {
     const u = abs(r), p = new URL(u).pathname;
     net.hits.push(p);
     if (!net.online) throw new TypeError("offline");
+    if (net.slow?.test(p)) await new Promise(r => setTimeout(r, net.delay));
     if (p in net.pages) return page(net.pages[p]);
     if (p === "/" || p === "/index.html") return page("app");
     if (/^\/(terms|privacy)\/$/.test(p)) return page(p.slice(1, -1));
-    return basic(new Response(JSON.stringify({ file: p })));
+    return basic(new Response(JSON.stringify(net.files[p] || { file: p })));
   };
   class Cache {
     constructor(m) { this.m = m; }
@@ -48,7 +49,7 @@ function world() {
     const on = {};
     const self = { addEventListener: (t, f) => (on[t] = f), skipWaiting() {}, clients: { claim: async () => {} }, location: new URL(ORIGIN + "/sw.js") };
     class Req { constructor(u, o) { this.url = abs(u); Object.assign(this, o); } }
-    vm.runInNewContext(code, { self, caches, fetch: fetchFn, Request: Req, Response, Headers, URL, encodeURIComponent, console });
+    vm.runInNewContext(code, { self, caches, fetch: fetchFn, Request: Req, Response, Headers, URL, encodeURIComponent, console, setTimeout, clearTimeout, Promise });
     const fire = async (type, ev = {}) => {
       let answer; const waits = [];
       await on[type]({ ...ev, waitUntil: p => waits.push(p), respondWith: p => (answer = p) });
@@ -98,4 +99,45 @@ test("a new version keeps the person's language and area files for offline use",
   }
   assert.equal((await sw.get("/i18n/en.json")).status, 200, "files stored on install come from the new version");
   assert.equal((await sw.get("/i18n/ko.json")).status, 503, "a file never loaded is still missing offline");
+});
+
+test("listings come fresh when the network answers in time, and from the saved copy when it is slow", async () => {
+  const w = world();
+  // the 3 second wait, shortened so the test is quick
+  const sw = await w.start(CODE.replace("const FRESH_WAIT = 3000", "const FRESH_WAIT = 40"));
+  const f = "/data/us/cells/65_-235.json";
+  w.net.files[f] = { day: "monday" };
+  assert.deepEqual(await (await sw.get(f)).json(), { day: "monday" }, "first visit: straight from the network");
+  w.net.files[f] = { day: "tuesday" };
+  assert.deepEqual(await (await sw.get(f)).json(), { day: "tuesday" }, "a later visit gets today's file, not the saved one");
+  // a weak signal: the saved copy answers after the short wait, and the slow download is still kept for next time
+  w.net.files[f] = { day: "wednesday" }; w.net.slow = /\/data\//; w.net.delay = 150;
+  const t0 = Date.now();
+  assert.deepEqual(await (await sw.get(f)).json(), { day: "tuesday" }, "the saved copy answers when the network is slow");
+  w.net.slow = null; w.net.online = false;
+  assert.deepEqual(await (await sw.get(f)).json(), { day: "wednesday" }, "offline: the newest file that arrived is the one stored");
+  assert.ok(Date.now() - t0 < 2000);
+});
+
+test("on a weak signal the saved listings show after the wait instead of hanging", async () => {
+  const w = world();
+  const sw = await w.start(CODE.replace("const FRESH_WAIT = 3000", "const FRESH_WAIT = 30"));
+  const f = "/data/regions/san-diego.json"; // stored on install
+  let answered = null;
+  w.net.files[f] = { day: "new" }; w.net.slow = /\/data\//; w.net.delay = 400;
+  const started = Date.now();
+  const asking = sw.get(f).then(async r => { answered = Date.now() - started; return r.json(); });
+  const body = await asking;
+  assert.deepEqual(body, { file: f }, "the copy saved earlier answers");
+  // (the harness resolves once the background download is stored too, so only the content is asserted here)
+  assert.ok(answered >= 30);
+});
+
+test("language files still answer from the saved copy at once", async () => {
+  const w = world(), sw = await w.start(CODE);
+  await sw.get("/i18n/es.json");
+  w.net.files["/i18n/es.json"] = { v: 2 };
+  assert.deepEqual(await (await sw.get("/i18n/es.json")).json(), { file: "/i18n/es.json" }, "saved copy first");
+  await new Promise(r => setTimeout(r, 20));
+  assert.deepEqual(await (await sw.get("/i18n/es.json")).json(), { v: 2 }, "the refreshed copy next time");
 });

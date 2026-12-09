@@ -210,3 +210,13 @@ export function nearestZip(lat, lon, r = AREA || SD) {
   for (const [z, v] of Object.entries(r?.zips || {})) { const d = dist(lat, lon, v[0], v[1]); if (d < bd) { bd = d; best = z; } }
   return best ? { zip: best, st: r.zips[best][3] || (inSD(lat, lon) ? "CA" : null) } : { zip: null, st: null };
 }
+
+/* A shared link also says roughly where the place is ("@32.70,-117.13": the place's own spot to about half a
+   mile, never the sender's), so it opens for someone whose saved area is in another city. Old links without
+   it still work for people nearby. */
+export const placeTag = s => Number.isFinite(s.lat) && Number.isFinite(s.lon) ? `@${s.lat.toFixed(2)},${s.lon.toFixed(2)}` : "";
+export function readPlaceLink(arg) {
+  const m = /^(.+)@(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/.exec(arg || "");
+  const lat = m ? +m[2] : NaN, lon = m ? +m[3] : NaN;
+  return m && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { id: m[1], lat, lon } : { id: arg };
+}

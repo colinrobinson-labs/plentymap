@@ -61,7 +61,8 @@ self.addEventListener("fetch", e => {
   if (!sameOrigin(url)) return;
   if (req.mode === "navigate") return e.respondWith(isApp(p) ? appShell(e) : networkFirst(req, SHELL));
   if (/\/vendor\/|\/data\/tiles\/fonts\//.test(p)) return e.respondWith(cacheFirst(req, MAP));
-  if (/\/i18n\/|\/data\//.test(p)) return e.respondWith(staleWhileRevalidate(req, DATA));
+  if (/\/data\//.test(p)) return e.respondWith(freshFirst(e, req, DATA));
+  if (/\/i18n\//.test(p)) return e.respondWith(staleWhileRevalidate(req, DATA));
   e.respondWith(cacheFirst(req, SHELL));
 });
 
@@ -102,6 +103,24 @@ async function staleWhileRevalidate(req, name) {
   const hit = (await cache.match(req, { ignoreSearch: true })) || (await caches.match(req, { ignoreSearch: true }));
   const net = fetch(req, { cache: "no-cache" }).then(res => { if (res.ok) cache.put(req, res.clone()); return res; }).catch(() => null);
   return hit || (await net) || new Response("{}", { status: 503, headers: { "Content-Type": "application/json" } });
+}
+
+/* Listings and prices: today's file when the network answers within a few seconds, otherwise the saved copy
+   (the fresh one is still stored when it lands, for next time). Without this, someone who opens the app once
+   a week would always be shown last week's listings. */
+const FRESH_WAIT = 3000;
+async function freshFirst(e, req, name) {
+  const cache = await caches.open(name);
+  const hit = (await cache.match(req, { ignoreSearch: true })) || (await caches.match(req, { ignoreSearch: true }));
+  const net = fetch(req, { cache: "no-cache" }).then(async res => { if (res.ok) await cache.put(req, res.clone()); return res; });
+  if (!hit) return net.catch(() => new Response("{}", { status: 503, headers: { "Content-Type": "application/json" } }));
+  let timer;
+  const late = new Promise(done => { timer = setTimeout(() => done(null), FRESH_WAIT); });
+  const res = await Promise.race([net.then(r => (r.ok ? r : null), () => null), late]);
+  clearTimeout(timer);
+  if (res) return res;
+  e.waitUntil(net.catch(() => {})); // let the slow download finish and be stored
+  return hit;
 }
 
 /* Map tiles come as byte ranges of one big file. The Cache API can't store 206 responses, so each

@@ -1143,3 +1143,12 @@ h1,h2,.hm-dname,.ft-h{text-wrap:balance}
 
 /* One dollar amount doesn't need a field as wide as the page */
 #inc,#wk{max-width:16rem}
+
+/* Round 2: the last under-44px items. The look stays; the box that takes the tap grows. */
+.dtabs a{min-height:44px}
+.hlp-where a{padding-block:11px;margin-block:-11px;min-width:44px;text-align:center}
+.foot p:not(.legal) a{display:inline-block;min-height:0;padding-block:12px;margin-block:-9px}
+.foot p:not(.legal) a::after{content:none}
+.place.open .ptap{padding-block:11px;margin-block:-11px}
+/* map zoom buttons */
+.mapbox .maplibregl-ctrl-group button{width:44px;height:44px}

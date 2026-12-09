@@ -1,5 +1,5 @@
 /* Recipes and ingredients: costs, nutrition, kitchen and diet checks, amounts in plain units. */
-import { S, fetchJSON, ingName, unitName, num, activeCuisine, t, bidi } from "./core.js";
+import { S, fetchJSON, ingName, unitName, num, activeCuisine, t, bidi, dateFmt } from "./core.js";
 
 let F = null;
 export async function food() {
@@ -10,6 +10,13 @@ export async function food() {
   return F;
 }
 export const I = id => F.ing[id];
+/* "Prices are typical U.S. prices from November 2026": the month comes from the price file itself, so the
+   sentence can't go stale when prices are refreshed */
+export function priceNote() {
+  const [y, m] = String(F?.pricesAsOf || "2026-11").split("-").map(Number);
+  const when = new Date(Date.UTC(y || 2026, (m || 11) - 1, 15, 20));
+  return t("price_note", { d: dateFmt(when, { month: "long", year: "numeric" }) });
+}
 export const price = id => S.prices[id] ?? F.ing[id].p;
 
 /* What a kitchen can do. kit holds any of: stove (stove + oven), hotplate, micro. Empty = no heat.

@@ -1,6 +1,6 @@
 /* Budget: a week of meals for your household, what it costs, and a shopping list by aisle. */
 import { S, save, t, esc, $, $$, ico, mark, money, num, rt, dayName, shareThing, announce, activeCuisine, bindOut, ingNameEn } from "./core.js";
-import { food, canCook, dietOk, perServing, price, name, pkgLabel, cuisineMatch, facts } from "./food.js";
+import { food, canCook, dietOk, perServing, price, name, pkgLabel, cuisineMatch, facts, priceNote } from "./food.js";
 import { SNAP, parseMoney } from "./benefits.js";
 import { stateOf } from "./region.js";
 import { foot, setInert } from "./app.js";
@@ -352,7 +352,7 @@ export async function render(main, { alive } = {}) {
       <span class="row"><button class="btn sm ghost" type="button" id="sharel">${ico("share", "i sm")} ${esc(t("share"))}</button><button class="btn sm ghost" type="button" id="printl">${ico("print", "i sm")} ${esc(t("print"))}</button></span></div>
     <div id="extras"></div>
     <div class="card shop" id="shop"></div>
-    <p class="tiny mute">${esc(t("price_note"))} ${esc(t("price_edit_hint"))}</p>
+    <p class="tiny mute">${esc(priceNote())} ${esc(t("price_edit_hint"))}</p>
     <p class="soon">${ico("clock", "i sm")}<span>${esc(t("soon_prices"))}</span></p>
     ${foot()}`;
   $$("[data-hh]").forEach(b => b.onclick = () => {
