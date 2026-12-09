@@ -6,6 +6,8 @@ import html, re, pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 EFFECTIVE = "November 19, 2026"  # change when a policy changes, and say what changed in the commit
+# pages changed since then carry their own date, so an unchanged page (Terms) keeps its original one
+CHANGED = {"privacy": "December 9, 2026", "attributions": "December 9, 2026"}
 
 def inline(s):
     s = html.escape(s, quote=False)
@@ -65,7 +67,7 @@ PAGES = [
     ("support", "Help and Support", "Help using Plenty Map, and how to reach us."),
 ]
 for name, title, desc in PAGES:
-    src = (ROOT / "pages" / f"{name}.md").read_text().replace("{{EFFECTIVE_DATE}}", EFFECTIVE)
+    src = (ROOT / "pages" / f"{name}.md").read_text().replace("{{EFFECTIVE_DATE}}", CHANGED.get(name, EFFECTIVE))
     body = re.sub(r'href="/(privacy|terms|attributions|accessibility|legal|support)"', r'href="../\1/"', md(src))
     (ROOT / name).mkdir(exist_ok=True)
     (ROOT / name / "index.html").write_text(TPL.format(title=title, desc=desc, body=body))

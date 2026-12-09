@@ -8,6 +8,7 @@ import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { r5, clean, tidyName, phoneOf, urlOk } from "./lib-food.mjs";
+import { mergeDuplicates, foldName, pinVerdict, townFor, km, PIN_LIMIT_KM } from "./lib-places.mjs";
 
 const [raw = "raw-us", outDir = "data/us"] = process.argv.slice(2);
 const rd = async f => existsSync(join(raw, f)) ? JSON.parse(await readFile(join(raw, f), "utf8")) : null;
@@ -146,6 +147,14 @@ let nOsmDropped = 0;
   sites.length = 0;
   sites.push(...keep, ...fb.sites);
 }
+// the same place listed twice (one food bank row per program, or an OpenStreetMap building and its door):
+// same kind, same name, within 150 m and no clash of street numbers. One listing, with both schedules.
+let nSiteDup = 0;
+{
+  const m = mergeDuplicates(sites);
+  nSiteDup = m.merged.length;
+  sites.length = 0; sites.push(...m.sites);
+}
 // freshness: when each listing first appeared and when its details last changed (same rules as San Diego)
 const today = fetched.slice(0, 10);
 const prev = (await rd("history.json")) || { since: today, sites: {} };
@@ -187,6 +196,31 @@ let nZipMoved = 0;
 }
 for (const [z, v] of Object.entries(zips)) cell(cellOf(v[0], v[1])).zips[z] = v;
 
+// ---- a ZIP typed wrong in the source ----
+// "Wilbraham, 01050": the pin is in Wilbraham, but 01050 is Huntington, 39 km away. The app would then hide
+// the listing as "too far from its own ZIP". The wrong ZIP is taken off (the pin and address stay) only when
+// all of this holds: the pin is in the town the address names, the ZIP's middle is more than 15 miles from
+// both, the ZIP belongs to a town with another name, a different ZIP that does belong to the address's town
+// is near the pin, and no SNAP store that uses this ZIP is anywhere near the pin. (Big rural ZIPs like
+// Okeechobee's 34972 or Piru's 93040, whose middle is up in the mountains, fail those tests and are left alone.)
+let nZipCleared = 0;
+{
+  const byName = new Map();
+  for (const p of places) { const k = pfold(p.n); (byName.get(k) || byName.set(k, []).get(k)).push([p.lat, p.lon]); }
+  const zipsOfTown = new Map();
+  for (const v of Object.values(zips)) if (v[2]) { const k = pfold(v[2]); (zipsOfTown.get(k) || zipsOfTown.set(k, []).get(k)).push(v); }
+  for (const s of sites) {
+    const zp = s.z && zips[s.z];
+    if (!zp || !s.c) continue;
+    const town = townFor(byName.get(pfold(s.c)), s, zp);
+    if (pinVerdict(s, zp, town) !== "zip-wrong") continue;
+    if (!zp[2] || pfold(zp[2]) === pfold(s.c)) continue;
+    if (!(zipsOfTown.get(pfold(s.c)) || []).some(v => km(s.lat, s.lon, v[0], v[1]) <= PIN_LIMIT_KM)) continue;
+    if ((zll[s.z] || []).some(p => km(s.lat, s.lon, p[0], p[1]) <= PIN_LIMIT_KM)) continue;
+    s.z = ""; nZipCleared++;
+  }
+}
+
 // ---- write ----
 await rm(outDir, { recursive: true, force: true });
 for (const d of ["cells", "zip", "places"]) await mkdir(join(outDir, d), { recursive: true });
@@ -198,7 +232,8 @@ let nStoreDup = 0;
 for (const c of cells.values()) {
   const seen = new Map();
   c.stores = c.stores.filter(s => {
-    const k = s.k + "|" + s.n.toLowerCase().replace(/[^a-z0-9]/g, "");
+    // names are folded the way listings are ("Grocery Outlet of North Highlands" = "Grocery Outlet North Highlands")
+    const k = s.k + "|" + (foldName(s.n) || s.n.toLowerCase().replace(/[^a-z0-9]/g, ""));
     const near = (seen.get(k) || []).some(o => Math.hypot((o.lat - s.lat) * 111320, (o.lon - s.lon) * 111320 * Math.cos(s.lat * Math.PI / 180)) < 150);
     if (near) { nStoreDup++; nStores -= s.k === "rmp" ? 0 : 1; if (s.k === "rmp") nRmp--; return false; }
     (seen.get(k) || seen.set(k, []).get(k)).push(s); return true;
@@ -231,6 +266,7 @@ await writeFile(join(outDir, "index.json"), JSON.stringify({
   cells: index,
 }));
 console.log(`[build-us] ${nStoreDup} duplicate SNAP records dropped, ${nZipMoved} ZIP centers moved to where their stores are`);
+console.log(`[build-us] ${nSiteDup} duplicate free food listings merged, ${nZipCleared} mistyped ZIPs taken off listings`);
 console.log(`[build-us] food banks ${Object.keys(fbSources).length} (${fb.sites.length} sites, ${nOsmDropped} OpenStreetMap duplicates dropped)`);
 console.log(`[build-us] cells ${cells.size}, sites ${sites.length}, stores ${nStores} (+${nRmp} restaurants, ${nInc} with produce bonus), zips ${Object.keys(zips).length}, places ${places.length}, ${(bytes / 1048576).toFixed(1)} MB in cells`);
 if (nStores < 30000 || Object.keys(zips).length < 30000) { console.error("[build-us] output looks too small; stopping"); process.exit(1); }

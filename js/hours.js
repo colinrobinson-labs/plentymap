@@ -160,6 +160,10 @@ function holidaysToDates(s, ref) {
 }
 
 /* Notes about closures and reschedules. kind "sdfb" notes are a "reschedules/closures" column, so bare dates mean reschedules. */
+// Built from a string on first use: a lookbehind in a regex literal stops this whole file from loading on
+// iPhones before iOS 16.4, and the phone only needs the schedule reader further down, never this parser.
+let CLAUSE_RE;
+const CLAUSE_SPLIT = () => (CLAUSE_RE ||= new RegExp("(?<=[.;])\\s+|(?=\\b(?:open on|cancell?ations?:|reschedul\\w*(?: dates)?(?: due to holidays)?:|closed\\b))", "i"));
 export function parseNotes(text, src, ref = new Date()) {
   const res = { skip: [], add: [], moved: [], skipMonths: [], unclear: false };
   if (!text) return res;
@@ -171,7 +175,7 @@ export function parseNotes(text, src, ref = new Date()) {
   const yearM = orig.match(/\b(20\d\d)\b/); // from the food bank's own words, not the holiday dates we filled in
   const yearHint = yearM ? +yearM[1] : null;
   // split into clauses at sentence ends and at keyword changes
-  const clauses = s.split(/(?<=[.;])\s+|(?=\b(?:open on|cancell?ations?:|reschedul\w*(?: dates)?(?: due to holidays)?:|closed\b))/i).map(x => x.trim()).filter(Boolean);
+  const clauses = s.split(CLAUSE_SPLIT()).map(x => x.trim()).filter(Boolean);
   // "Closed due to holidays: January 1 & 19; February 16; ... and December 24, 25, & 31.": a list split
   // by semicolons keeps the meaning of the clause that started it, until a sentence ends or a new keyword
   let carry = null;

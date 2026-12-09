@@ -46,6 +46,9 @@ jobs:
         run: |
           node --test tests/*.test.mjs
           node tools/check-i18n.mjs
+      - name: App version moved if app files changed
+        # installed apps keep their saved copy of the app until the version in sw.js changes (tools/check-sw-version.mjs)
+        run: node tools/check-sw-version.mjs
       - name: Build the site exactly as it's published
         run: bash qa/build-site.sh _site
       - uses: actions/upload-artifact@v4

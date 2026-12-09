@@ -1,6 +1,6 @@
 name: Site
 # Publishes plentymap.com: the app, the privacy and support pages, and the map tiles
-# from the data branch, to the gh-pages branch that GitHub Pages serves.
+# from the data branch, to the gh-pages branch that Cloudflare Pages serves as plentymap.com.
 on:
   push:
     branches: [main, launch]   # launch: first publish while the launch pull request is reviewed

@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { parseSchedule, parseNotes, resolveYears } from "../js/hours.js";
 import { r5, clean, none, phoneOf, firstPhoneIn, urlOk, flagsFrom } from "./lib-food.mjs";
 import { SOURCES } from "./pantry-sources.mjs";
+import { listingId, pinVerdict, townKey, geocodeLine, km, PIN_LIMIT_KM } from "./lib-places.mjs";
 
 const raw = process.argv[2] || "raw-us";
 const dir = join(raw, "pantries");
@@ -200,11 +201,30 @@ function tzOf(st, lat, lon) {
 
 // ---------- state check: a listing must sit in (or right next to) the state its address names ----------
 const placeGrid = new Map();
+const townPts = new Map();   // "NY|freeport" -> [lat, lon], to check a map point against the town in its address
 if (existsSync(join(raw, "place.tsv"))) {
   const lines = (await readFile(join(raw, "place.tsv"), "utf8")).split(/\r?\n/), head = lines[0].split("|").map(h => h.trim());
-  const iS = head.indexOf("USPS"), iLa = head.findIndex(h => /INTPTLAT/.test(h)), iLo = head.findIndex(h => /INTPTLONG/.test(h));
-  for (const l of lines.slice(1)) { const c = l.split("|"); const la = +c[iLa], lo = +c[iLo]; if (!la) continue; const k = `${Math.floor(la)}_${Math.floor(lo)}`; (placeGrid.get(k) || placeGrid.set(k, []).get(k)).push([la, lo, c[iS].trim()]); }
+  const iS = head.indexOf("USPS"), iN = head.indexOf("NAME"), iLa = head.findIndex(h => /INTPTLAT/.test(h)), iLo = head.findIndex(h => /INTPTLONG/.test(h));
+  for (const l of lines.slice(1)) {
+    const c = l.split("|"); const la = +c[iLa], lo = +c[iLo]; if (!la) continue;
+    const k = `${Math.floor(la)}_${Math.floor(lo)}`; (placeGrid.get(k) || placeGrid.set(k, []).get(k)).push([la, lo, c[iS].trim()]);
+    if (iN >= 0 && c[iN]) { const tk = townKey(c[iS].trim(), c[iN].trim()); if (!townPts.has(tk)) townPts.set(tk, [la, lo]); }
+  }
 }
+const zipPts = new Map();    // ZIP -> [lat, lon] of its middle (Census)
+if (existsSync(join(raw, "zcta.tsv"))) {
+  const lines = (await readFile(join(raw, "zcta.tsv"), "utf8")).split(/\r?\n/), head = lines[0].split(/[|\t]/).map(h => h.trim());
+  const iz = head.indexOf("GEOID"), ila = head.findIndex(h => /INTPTLAT/.test(h)), ilo = head.findIndex(h => /INTPTLONG/.test(h));
+  for (const l of lines.slice(1)) { const c = l.split(/[|\t]/).map(x => x.trim()); if (/^\d{5}$/.test(c[iz] || "") && +c[ila]) zipPts.set(c[iz], [+c[ila], +c[ilo]]); }
+}
+/* A food bank's map point that sits far from both the ZIP and the town in the same row's address is the
+   food bank's mistake (a Freeport, NY pantry pinned in Brooklyn). The street address is placed again by the
+   Census geocoder, and the new point is used only if the Census found that street address in that same ZIP
+   and the point lands within 15 miles of the ZIP's middle ("350 W 1st St, Los Angeles 90004" is really in
+   San Pedro: the Census would find a 350 W 1st St downtown, in 90012, so that answer is refused);
+   otherwise the food bank's own point stays. Nothing is dropped and no point is made up. */
+const zip5 = z => (String(z || "").match(/\d{5}/) || [""])[0];
+const pinIsWrong = r => r.lat && r.lon && r.a && zipPts.has(zip5(r.z)) && pinVerdict(r, zipPts.get(zip5(r.z)), townPts.get(townKey(r.st, r.c)) || null) === "pin-wrong";
 function statesNear(lat, lon) {
   const found = [];
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (const p of placeGrid.get(`${Math.floor(lat) + dy}_${Math.floor(lon) + dx}`) || []) found.push([(p[0] - lat) ** 2 + ((p[1] - lon) * Math.cos(lat * Math.PI / 180)) ** 2, p[2]]);
@@ -230,22 +250,22 @@ async function geocode(recs) {
       const r = await fetch("https://geocoding.geo.census.gov/geocoder/locations/addressbatch", { method: "POST", body: fd, signal: AbortSignal.timeout(600000), headers: { "User-Agent": "PlentyMapDataBot/1.0 (free food-help app; https://plentymap.com)" } });
       const text = await r.text();
       for (const line of text.split(/\r?\n/)) {
-        const m = line.match(/^"?(\d+)"?,.*?,"?(Match|No_Match|Tie)"?(?:,"?(Exact|Non_Exact)"?,"[^"]*","([-\d.]+),([-\d.]+)")?/);
+        const m = geocodeLine(line);
         if (!m) continue;
-        const rec = chunk[+m[1]]; if (!rec) continue;
-        geocache[key(rec)] = m[2] === "Match" ? [r5(+m[5]), r5(+m[4])] : null;
+        const rec = chunk[m.i]; if (!rec) continue;
+        geocache[key(rec)] = m.hit ? [r5(m.lat), r5(m.lon), m.zip] : null;   // the ZIP the Census matched, for the pin recheck
       }
       log(`geocoded ${chunk.length} addresses`);
     } catch (e) { log("geocoder failed: " + e.message); }
   }
-  for (const r of need) { const g = geocache[key(r)]; if (g) { r.lat = g[0]; r.lon = g[1]; r.geo = 1; } }
+  for (const r of need) { const g = geocache[key(r)]; if (g) { r.lat = g[0]; r.lon = g[1]; r.geo = 1; r.geoZip = g[2] || ""; } }
   await writeFile(cacheFile, JSON.stringify(geocache));
 }
 
 // ---------- build ----------
 const fa = (await rdj(join(dir, "_feedingamerica.json"))) || [];
 const hostOf = u => { try { return new URL(/^https?:/i.test(u) ? u : "https://" + u).hostname.replace(/^www\./, ""); } catch { return ""; } };
-const sources = {}, sites = [], stats = {};
+const sources = {}, sites = [], stats = {}, usedIds = new Set();
 for (const src of SOURCES) {
   const f = join(dir, src.id + ".json");
   if (!report.sources?.[src.id]?.ok || !existsSync(f)) { stats[src.id] = { skipped: report.sources?.[src.id]?.error || "not fetched" }; continue; }
@@ -253,8 +273,19 @@ for (const src of SOURCES) {
   const bank = fa.find(b => hostOf(b.url) && hostOf(b.url) === hostOf(src.page)) || fa.find(b => clean(b.name).toLowerCase().replace(/,? inc\.?$/, "") === src.name.toLowerCase());
   sources[src.id] = { name: src.name, url: src.page, phone: phoneOf(bank?.phone || "") || undefined };
   const recs = READ[src.platform](j.data).map(r => ({ ...r, n: strip(r.n), a: strip(r.a), c: strip(r.c), st: r.st || src.st }));
+  const suspect = recs.filter(pinIsWrong);
+  for (const r of suspect) { r.pin0 = [r.lat, r.lon]; r.lat = r.lon = null; }
   await geocode(recs);
+  let repinned = 0;
+  for (const r of suspect) {
+    const zp = zipPts.get(zip5(r.z));
+    if (r.lat && r.lon && r.geoZip === zip5(r.z) && km(r.lat, r.lon, zp[0], zp[1]) <= PIN_LIMIT_KM) repinned++;
+    else { [r.lat, r.lon] = r.pin0; delete r.geo; }
+    delete r.pin0;
+  }
   const st = { raw: recs.length, kept: 0, notFood: 0, closed: 0, noPlace: 0, wrongState: 0, dup: 0, conf: {} };
+  if (suspect.length) { st.pinSuspect = suspect.length; st.repinned = repinned; }
+  const ridN = new Map(); for (const r of recs) ridN.set(String(r.rid), (ridN.get(String(r.rid)) || 0) + 1);
   const seen = new Map();
   // a locator's default hours ("every day 9:30-6:30" on most rows) are the plugin's placeholder, not food hours
   const hk = r => typeof r.hours === "string" ? r.hours : r.hours ? JSON.stringify(r.hours) : "";
@@ -300,7 +331,7 @@ for (const src of SOURCES) {
     const prog = progOf(r.n, r.cat, text);
     const notes = none(notesText) ? "" : notesText.slice(0, 400);
     const site = {
-      id: `${src.id}-${typeof r.rid === "string" && r.rid.length > 24 ? hash(r.rid) : r.rid}`,
+      id: listingId(src.id, r.rid, { n: r.n, a: r.a, c: r.c, z: r.z, lat: r5(r.lat), lon: r5(r.lon) }, { shared: ridN.get(String(r.rid)) > 1, taken: usedIds }),
       k: kind, n: r.n, a: r.a, c: r.c, z: r.z || "", lat: r5(r.lat), lon: r5(r.lon),
       ph: phoneOf(r.ph) || firstPhoneIn(text), w: urlOk(r.w || ""), tz: (r.tz && /^America\/|^Pacific\//.test(r.tz) ? r.tz : tzOf(r.st, r.lat, r.lon)),
       d: [{ src: src.id, prog, when: shown, notes, food: "", who: "", tips: "",
@@ -313,13 +344,13 @@ for (const src of SOURCES) {
     const prev = seen.get(k2);
     if (prev) { if (!prev.d.some(d => d.when === site.d[0].when)) prev.d.push(site.d[0]); prev.ph ||= site.ph; prev.w ||= site.w; if (site.k === "pantry") prev.k = "pantry"; st.dup++; continue; }
     seen.set(k2, site);
+    usedIds.add(site.id);
     sites.push(site);
     st.kept++; st.conf[site.d[0].conf] = (st.conf[site.d[0].conf] || 0) + 1;
   }
   stats[src.id] = st;
   log(src.id, JSON.stringify(st));
 }
-function hash(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
 
 // the same place listed by two food banks (border areas): one place with both schedules
 const merged = [];

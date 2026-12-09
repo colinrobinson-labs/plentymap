@@ -1,7 +1,7 @@
 /* Kids eat free (or for a dollar or two): restaurant deals from published sources, by day of the week.
    Every deal keeps its source and the day we last checked it. Deals past their end date, or not
    re-checked for STALE_DAYS, are left out. Deals change by location, so the page says to call ahead. */
-import { S, t, esc, $, $$, ico, money, num, dateFmt, dayName, timeFmt, fetchJSON, safeUrl, openOut } from "./core.js";
+import { S, t, esc, $, $$, ico, money, num, dateFmt, dayName, timeFmt, fetchJSON, safeUrl, bindOut } from "./core.js";
 import { reportUI, bindReport } from "./report.js";
 
 const STALE_DAYS = 120;
@@ -9,7 +9,8 @@ const PAGE = 8;
 let K = null;
 const V = { day: "today", shown: PAGE };
 
-const todayIn = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
+// "today" is the day on the person's own phone, wherever they are
+const todayIn = () => { const d = new Date(), p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 const wdToday = () => new Date(todayIn() + "T12:00:00Z").getUTCDay();
 const dayFmt = iso => dateFmt(new Date(iso + "T12:00:00Z"), { month: "short", day: "numeric", year: "numeric" });
 
@@ -77,7 +78,7 @@ function paint(root, st) {
     : `<li class="card empty"><p>${esc(t(K ? "kd_none" : "kd_unavail"))}</p></li>`;
   $("#kidmore", root).innerHTML = list.length > V.shown ? `<button class="btn" type="button" id="kmore">${esc(t("show_more", { n: Math.min(PAGE, list.length - V.shown) }))}</button>` : "";
   $("#kmore", root)?.addEventListener("click", () => { V.shown += PAGE; paint(root, st); });
-  $$("a[data-out]", box).forEach(a => a.addEventListener("click", e => { e.preventDefault(); openOut(a.href); }));
+  bindOut(box);
   bindReport(box);
 }
 

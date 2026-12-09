@@ -21,6 +21,13 @@ const hours = iso => (now - Date.parse(iso)) / 36e5;
 const KINDS_SITE = new Set(["pantry", "senior", "meal", "fridge", "garden", "shelter", "kids", "foodbank", "other"]);
 const KINDS_STORE = new Set(["store", "market", "rmp"]);
 const fold = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\b(the|inc|llc|church|of|and)\b/g, "").replace(/[^a-z0-9]+/g, "");
+// The 50 states, Puerto Rico and the U.S. Virgin Islands, plus Guam and the Northern Marianas (east of the
+// date line) and American Samoa (south of the equator), where USDA also lists SNAP stores.
+const inUsOrTerritory = (lat, lon) => (lat >= 17 && lat <= 72 && lon >= -180 && lon <= -64)
+  || (lat >= 13 && lat <= 21 && lon >= 144 && lon <= 147) || (lat >= -15 && lat <= -11 && lon >= -172 && lon <= -168);
+// same rules as tools/lib-places.mjs (ID_RE, streetNo): keep the two in step
+const ID_OK = /^[a-z0-9][a-z0-9_.:-]{1,79}$/i;
+const streetNo = a => (String(a || "").trim().match(/^(\d+(?:-\d+)?[a-z]?)(?=\s|,|$)/i) || ["", ""])[1].toLowerCase();
 const km = (a, b, c, d) => { const R = 6371, x = (c - a) * Math.PI / 180, y = (d - b) * Math.PI / 180; const h = Math.sin(x / 2) ** 2 + Math.cos(a * Math.PI / 180) * Math.cos(c * Math.PI / 180) * Math.sin(y / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
 const phoneOk = p => { const d = String(p).replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""); return d.length === 10 && /^[2-9]\d{2}[2-9]/.test(d); };
 const urlOk = u => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) && x.hostname.includes(".") && !/localhost|example\.com/.test(x.hostname); } catch { return false; } };
@@ -33,12 +40,13 @@ function checkPlaces(scope, sites, stores, zips, { bbox, cellKey, srcKeys } = {}
   for (const [list, kinds, isSite] of [[sites, KINDS_SITE, true], [stores, KINDS_STORE, false]]) for (const s of list || []) {
     const where = s.id || s.n;
     if (!s.id || typeof s.id !== "string") add("data-schema", scope, where, "missing id");
+    else if (!ID_OK.test(s.id)) add("data-format", scope, where, `id "${s.id}" has characters that break links and reports (only letters, digits and _ . : - are safe)`);
     else if (ids.has(s.id)) add("data-duplicate", scope, s.id, `id appears twice (${ids.get(s.id)} and ${s.n})`);
     else ids.set(s.id, s.n);
     if (!kinds.has(s.k)) add("data-schema", scope, where, `unknown kind "${s.k}"`);
     if (!s.n || !String(s.n).trim()) add("data-schema", scope, where, "no name");
     if (typeof s.lat !== "number" || typeof s.lon !== "number" || !isFinite(s.lat) || !isFinite(s.lon)) { add("data-schema", scope, where, `bad coordinates ${s.lat},${s.lon}`); continue; }
-    if (s.lat < 17 || s.lat > 72 || s.lon < -180 || s.lon > -64) add("data-coords", scope, where, `${s.lat},${s.lon} is outside the U.S. (lat/lon swapped or wrong sign?)`);
+    if (!inUsOrTerritory(s.lat, s.lon)) add("data-coords", scope, where, `${s.lat},${s.lon} is outside the U.S. (lat/lon swapped or wrong sign?)`);
     if (bbox && (s.lon < bbox[0] || s.lat < bbox[1] || s.lon > bbox[2] || s.lat > bbox[3])) add("data-coords", scope, where, `${s.n}: ${s.lat},${s.lon} is outside this region's box`);
     if (cellKey && cellKey !== `${Math.floor(s.lat * 2)}_${Math.floor(s.lon * 2)}`) add("data-coords", scope, where, `${s.n} is filed in map cell ${cellKey} but sits in ${Math.floor(s.lat * 2)}_${Math.floor(s.lon * 2)}`);
     if (s.z && !/^\d{5}$/.test(s.z)) add("data-format", scope, where, `ZIP "${s.z}" isn't 5 digits`);
@@ -46,7 +54,7 @@ function checkPlaces(scope, sites, stores, zips, { bbox, cellKey, srcKeys } = {}
     if (zc) {
       const d = km(s.lat, s.lon, zc[0], zc[1]);
       // a ZIP is rarely more than ~40 km across outside Alaska and the rural West
-      if (d > 80) { far++; add("data-coords", scope, where, `${s.n} (${s.a || ""}, ${s.z}) is ${Math.round(d)} km from the middle of ZIP ${s.z}${zc[3] ? " in " + zc[3] : ""}`); }
+      if (d > (zc[3] === "AK" ? 300 : 80)) { far++; add("data-coords", scope, where, `${s.n} (${s.a || ""}, ${s.z}) is ${Math.round(d)} km from the middle of ZIP ${s.z}${zc[3] ? " in " + zc[3] : ""}`); }
       if (s.st && zc[3] && s.st !== zc[3]) add("data-coords", scope, where, `${s.n} says ${s.st} but ZIP ${s.z} is in ${zc[3]}`);
     }
     if (s.ph && !phoneOk(s.ph)) { phoneBad++; add("data-format", scope, where, `phone "${s.ph}" isn't a dialable U.S. number`); }
@@ -63,9 +71,9 @@ function checkPlaces(scope, sites, stores, zips, { bbox, cellKey, srcKeys } = {}
     const g = `${Math.round(s.lat * 100)}_${Math.round(s.lon * 100)}`, nm = fold(s.n);
     for (const dx of [-1, 0, 1]) for (const dy of [-1, 0, 1]) {
       const k = `${Math.round(s.lat * 100) + dx}_${Math.round(s.lon * 100) + dy}`;
-      for (const o of seenAt.get(k) || []) if (o.k === s.k && o.nm === nm && nm.length > 3 && km(s.lat, s.lon, o.lat, o.lon) < 0.15) add("data-duplicate", scope, where, `"${s.n}" looks like a duplicate of ${o.id} (${Math.round(km(s.lat, s.lon, o.lat, o.lon) * 1000)} m apart)`);
+      for (const o of seenAt.get(k) || []) if (o.k === s.k && o.nm === nm && nm.length > 3 && km(s.lat, s.lon, o.lat, o.lon) < 0.15 && !(isSite && o.no && streetNo(s.a) && o.no !== streetNo(s.a))) add("data-duplicate", scope, where, `"${s.n}" looks like a duplicate of ${o.id} (${Math.round(km(s.lat, s.lon, o.lat, o.lon) * 1000)} m apart)`);
     }
-    (seenAt.get(g) || seenAt.set(g, []).get(g)).push({ id: s.id, k: s.k, nm, lat: s.lat, lon: s.lon });
+    (seenAt.get(g) || seenAt.set(g, []).get(g)).push({ id: s.id, k: s.k, nm, no: streetNo(s.a), lat: s.lat, lon: s.lon });
   }
   return { phoneBad, urlBad, far, noHours };
 }

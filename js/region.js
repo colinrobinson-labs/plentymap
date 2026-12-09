@@ -35,10 +35,9 @@ function buildPlaces(r) {
 }
 
 /* ---------- US packs ---------- */
-let US;   // undefined: not tried yet; null: not available (the app then covers San Diego only)
+let US;   // undefined: not loaded yet. A failed load is not remembered, so the next search or screen tries again.
 async function usIndex() {
-  if (US === undefined) US = await fetchJSON("data/us/index.json").catch(() => null);
-  return US;
+  return (US ||= await fetchJSON("data/us/index.json").catch(() => undefined)) || null;
 }
 // cells whose box comes within `km` of the point
 function cellsNear(lat, lon, km = 35) {
@@ -56,7 +55,9 @@ function cellsNear(lat, lon, km = 35) {
 let AREA = null, AREA_KEY = "";
 export async function region(loc = S.loc) {
   if (loc?.lat == null) return area(await sd(), null, [], true, "CA", await extraNear(await extraIndex(), 32.85, -117.0));
-  const key = cellsNear(loc.lat, loc.lon).join(",");
+  // the state and the partner flag ride along with the area, so two places that share cells but not a state
+  // (Washington DC and Arlington VA) never share an answer
+  const key = [cellsNear(loc.lat, loc.lon).join(","), loc.st || "", inSD(loc.lat, loc.lon)].join("|");
   if (AREA && AREA_KEY === key) return AREA;
   const nearSD = inBox(SD_BBOX, loc.lat, loc.lon, 0.5);
   const [sdR, idx, ex] = await Promise.all([nearSD ? sd() : null, usIndex(), extraIndex()]);
@@ -64,7 +65,7 @@ export async function region(loc = S.loc) {
   const packs = (await Promise.all(want.map(k => fetchJSON(`data/us/cells/${k}.json`).catch(() => null)))).filter(Boolean);
   const partner = !!sdR && inSD(loc.lat, loc.lon);
   AREA = area(sdR, idx, packs, partner, loc.st || (partner ? "CA" : null), await extraNear(ex, loc.lat, loc.lon));
-  AREA_KEY = key;
+  AREA_KEY = idx ? key : ""; // the nationwide index didn't load: build again next time
   if (!AREA.st) AREA.st = stateNear(AREA, loc.lat, loc.lon);
   return AREA;
 }
@@ -72,8 +73,7 @@ export async function region(loc = S.loc) {
    San Diego included (built by tools/build-extra.mjs). Missing files just mean no extra layers. */
 let EX;
 async function extraIndex() {
-  if (EX === undefined) EX = await fetchJSON("data/extra/index.json").catch(() => null);
-  return EX;
+  return (EX ||= await fetchJSON("data/extra/index.json").catch(() => undefined)) || null;
 }
 async function extraNear(ex, lat, lon) {
   if (!ex) return [];
@@ -88,7 +88,14 @@ function area(sdR, idx, packs, partner, st, extra = []) {
     for (const s of p.stores) if (!(sdR && inSD(s.lat, s.lon))) stores.push(s);
     for (const [z, v] of Object.entries(p.zips)) zips[z] ||= v;
   }
-  for (const p of extra) { sites.push(...p.sites); stores.push(...p.stores); }
+  // a place can be in both sets (an OpenStreetMap fridge that is also a give box): list it once
+  const have = new Set();
+  for (const s of sites) have.add(s.id);
+  for (const s of stores) have.add(s.id);
+  for (const p of extra) {
+    for (const s of p.sites) if (!have.has(s.id)) { have.add(s.id); sites.push(s); }
+    for (const s of p.stores) if (!have.has(s.id)) { have.add(s.id); stores.push(s); }
+  }
   const byId = new Map();
   for (const s of sites) byId.set(s.id, s);
   for (const s of stores) byId.set(s.id, s);
@@ -202,4 +209,14 @@ export function nearestZip(lat, lon, r = AREA || SD) {
   let best = null, bd = Infinity;
   for (const [z, v] of Object.entries(r?.zips || {})) { const d = dist(lat, lon, v[0], v[1]); if (d < bd) { bd = d; best = z; } }
   return best ? { zip: best, st: r.zips[best][3] || (inSD(lat, lon) ? "CA" : null) } : { zip: null, st: null };
+}
+
+/* A shared link also says roughly where the place is ("@32.70,-117.13": the place's own spot to about half a
+   mile, never the sender's), so it opens for someone whose saved area is in another city. Old links without
+   it still work for people nearby. */
+export const placeTag = s => Number.isFinite(s.lat) && Number.isFinite(s.lon) ? `@${s.lat.toFixed(2)},${s.lon.toFixed(2)}` : "";
+export function readPlaceLink(arg) {
+  const m = /^(.+)@(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/.exec(arg || "");
+  const lat = m ? +m[2] : NaN, lon = m ? +m[3] : NaN;
+  return m && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { id: m[1], lat, lon } : { id: arg };
 }

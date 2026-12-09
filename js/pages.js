@@ -1,7 +1,7 @@
 /* Settings, Privacy and About. */
-import { S, save, store, t, esc, $, ico, toast, LANG, VERSION, dateFmt, locLabel } from "./core.js";
+import { S, save, store, t, esc, $, ico, toast, LANG, VERSION, dateFmt, locLabel, safeUrl } from "./core.js";
 import { foot, showWelcome, applyTheme, locForm, bindLoc, legalUrl } from "./app.js";
-import { region } from "./region.js";
+import { region, setLoc } from "./region.js";
 import { CONFIG } from "./config.js";
 import { AS_OF } from "./benefits.js";
 
@@ -30,7 +30,7 @@ function settings(main) {
     ${foot()}`;
   $("#chlang").onclick = () => showWelcome(true);
   bindLoc("st", () => { toast(t("area_saved")); settings(main); });
-  $("#clrloc")?.addEventListener("click", () => { S.loc = null; store.del("loc"); toast(t("area_forgot")); settings(main); });
+  $("#clrloc")?.addEventListener("click", () => { setLoc(null); store.del("loc"); toast(t("area_forgot")); settings(main); });
   $("#senior").onchange = e => { S.senior = e.target.checked; save("senior"); };
   main.querySelectorAll("[data-th]").forEach(b => b.onclick = () => {
     S.theme = b.dataset.th; save("theme"); applyTheme();
@@ -58,20 +58,33 @@ function privacy(main) {
     <ul>${["pv_8", "pv_9"].map(li).join("")}</ul>
     <h2>${esc(t("pv_h4"))}</h2>
     <p>${esc(t("pv_10"))} <a href="mailto:${CONFIG.contact}">${CONFIG.contact}</a></p>
-    <p><a href="${legalUrl("privacy")}" target="_blank" rel="noopener">${esc(t("pv_full"))}</a></p>
+    <p><a class="btn sm ghost" href="${legalUrl("privacy")}" target="_blank" rel="noopener">${esc(t("pv_full"))}</a></p>
     <p class="small mute">${esc(t("legal_en"))} ${esc(t("pv_updated", { d: dateFmt(new Date("2026-11-19T12:00:00"), { year: "numeric", month: "long", day: "numeric" }) }))}</p>
   </div>${foot()}`;
 }
 
-async function about(main) {
+/* The food banks whose own lists feed this person's area, biggest first (San Diego Food Bank and Feeding San
+   Diego at home; the local food bank elsewhere; none where we only have OpenStreetMap and USDA places) */
+const NOT_BANKS = ["snap", "osm", "zcta", "sfsp"];
+export function foodBanks(R, max = 4) {
+  const n = new Map();
+  for (const s of R?.sites || []) for (const d of s.d || []) if (d.src && !NOT_BANKS.includes(d.src)) n.set(d.src, (n.get(d.src) || 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1]).map(([id]) => R.sources?.[id]).filter(b => b?.name && safeUrl(b.url)).slice(0, max).map(b => ({ name: b.name, url: safeUrl(b.url) }));
+}
+
+async function about(main, alive) {
   const R = await region();
-  const built = dateFmt(new Date(R.built), { year: "numeric", month: "long", day: "numeric" });
+  if (alive && !alive()) return;
+  // the area's files didn't load (offline, first visit): the page still opens, without the date
+  const when = R.built ? new Date(R.built) : null;
+  const built = when && !isNaN(when) ? dateFmt(when, { year: "numeric", month: "long", day: "numeric" }) : "…";
+  const banks = foodBanks(R).map(b => `<a href="${esc(b.url)}" target="_blank" rel="noopener noreferrer">${esc(b.name)}</a>`).join(" · ");
   main.innerHTML = `<div class="prose">
     <h1 class="disp">${esc(t("about"))}</h1>
     <p class="lead">${esc(t("ab_lead"))}</p>
     <h2>${esc(t("ab_h1"))}</h2>
     <ul>
-      <li>${esc(t("ab_sites", { d: built }))} <a href="https://www.sandiegofoodbank.org/get-food/" target="_blank" rel="noopener noreferrer">San Diego Food Bank</a> · <a href="https://feedingsandiego.org/find-food/" target="_blank" rel="noopener noreferrer">Feeding San Diego</a></li>
+      <li>${banks ? esc(t("ab_sites", { d: built })) + " " + banks : esc(t("ab_sites", { d: built }).replace(/\s*[:：]\s*$/, /^zh/.test(S.lang) ? "。" : "."))}</li>
       <li>${esc(t("ab_stores"))} <a href="https://www.fns.usda.gov/snap/retailer-locator" target="_blank" rel="noopener noreferrer">USDA SNAP Retailer Locator</a></li>
       <li>${esc(t("ab_osm"))} <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>, Protomaps.</li>
       <li>${esc(t("ab_prices"))}</li>
@@ -86,8 +99,8 @@ async function about(main) {
   </div>${foot()}`;
 }
 
-export async function render(main, { view }) {
+export async function render(main, { view, alive }) {
   if (view === "settings") return settings(main);
   if (view === "privacy") return privacy(main);
-  return about(main);
+  return about(main, alive);
 }

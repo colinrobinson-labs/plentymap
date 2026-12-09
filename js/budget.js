@@ -1,9 +1,9 @@
 /* Budget: a week of meals for your household, what it costs, and a shopping list by aisle. */
-import { S, save, t, esc, $, $$, ico, mark, money, num, rt, dayName, shareThing, toast, announce, activeCuisine, openOut, ingNameEn } from "./core.js";
-import { food, canCook, dietOk, perServing, price, name, pkgLabel, cuisineMatch, facts } from "./food.js";
-import { SNAP } from "./benefits.js";
+import { S, save, t, esc, $, $$, ico, mark, money, num, rt, dayName, shareThing, announce, activeCuisine, bindOut, ingNameEn } from "./core.js";
+import { food, canCook, dietOk, perServing, price, name, pkgLabel, cuisineMatch, facts, priceNote } from "./food.js";
+import { SNAP, parseMoney } from "./benefits.js";
 import { stateOf } from "./region.js";
-import { foot } from "./app.js";
+import { foot, setInert } from "./app.js";
 
 let FD;
 const AISLES = ["prod", "pantry", "cans", "dairy", "meat", "frozen", "bread", "spice"];
@@ -170,7 +170,7 @@ function chooser(i, m, from) {
   el.className = "sheet"; el.id = "swapsheet";
   // the phone's Back button closes the sheet (an extra history entry while it's open), like the language picker
   let open = true;
-  const done = () => { if (!open) return; open = false; removeEventListener("popstate", onPop); el.remove(); document.body.style.overflow = ""; $("#app").inert = false; from?.isConnected ? from.focus() : $(`[data-swap="${i}${m}"]`)?.focus(); };
+  const done = () => { if (!open) return; open = false; removeEventListener("popstate", onPop); el.remove(); document.body.style.overflow = ""; setInert(false); from?.isConnected ? from.focus() : $(`[data-swap="${i}${m}"]`)?.focus(); };
   const onPop = () => done();
   const close = () => { const had = open && history.state?.pmSwap; done(); if (had) history.back(); };
   const optCard = id => {
@@ -199,7 +199,7 @@ function chooser(i, m, from) {
   </div>`;
   document.body.appendChild(el);
   document.body.style.overflow = "hidden";
-  $("#app").inert = true;
+  setInert(true);
   history.pushState({ pmSwap: 1 }, ""); addEventListener("popstate", onPop);
   paintOpts();
   $("#swap-h", el).focus();
@@ -262,7 +262,7 @@ function paint() {
     const box = $("#tip-" + b.dataset.tip), open = box.hidden;
     if (open && !box.firstChild) {
       box.innerHTML = tipHtml(b.dataset.tip);
-      $$("a[data-out]", box).forEach(a => a.addEventListener("click", e => { e.preventDefault(); openOut(a.href); }));
+      bindOut(box);
     }
     box.hidden = !open; b.setAttribute("aria-expanded", open);
   });
@@ -312,13 +312,13 @@ function editPrice(id, btn) {
     <button class="btn sm" type="submit">${esc(t("save"))}</button>
     ${S.prices[id] != null ? `<button class="link small" type="button" id="prs">${esc(t("reset"))}</button>` : ""}`;
   btn.replaceWith(f); const inp = $("#pe", f); inp.focus(); inp.select();
-  f.onsubmit = e => { e.preventDefault(); const v = parseFloat(inp.value.replace(/[^0-9.]/g, "")); if (v > 0 && v < 500) { S.prices[id] = v / x.per; save("prices"); } paint(); $(`[data-price="${id}"]`)?.focus(); };
+  f.onsubmit = e => { e.preventDefault(); const v = parseMoney(inp.value); if (v > 0 && v < 500) { S.prices[id] = v / x.per; save("prices"); } paint(); $(`[data-price="${id}"]`)?.focus(); };
   $("#prs", f)?.addEventListener("click", () => { delete S.prices[id]; save("prices"); paint(); });
   inp.onkeydown = e => { if (e.key === "Escape") { done = true; paint(); $(`[data-price="${id}"]`)?.focus(); } };
   // leaving the box keeps what was typed (unless they pressed Reset or Escape)
   let done = false;
   f.addEventListener("pointerdown", e => { if (e.target.id === "prs") done = true; });
-  inp.onblur = () => setTimeout(() => { if (!done && f.isConnected && !f.contains(document.activeElement)) f.requestSubmit(); }, 0);
+  inp.onblur = () => setTimeout(() => { if (!done && f.isConnected && !f.contains(document.activeElement)) f.requestSubmit ? f.requestSubmit() : f.dispatchEvent(new Event("submit", { cancelable: true })); }, 0);
 }
 
 function listText() {
@@ -327,8 +327,9 @@ function listText() {
   return `Plenty Map · ${t("shop_h")}\n` + AISLES.filter(a => by[a]).map(a => `\n${t("aisle_" + a)}\n` + by[a].map(it => `☐ ${name(it.id)}: ${num(it.n)} × ${pkgLabel(it.id)} (${money(it.c)})`).join("\n")).join("\n") + `\n\n${t("total")}: ${money(tot.trip)}`;
 }
 
-export async function render(main) {
+export async function render(main, { alive } = {}) {
   FD = await food();
+  if (alive && !alive()) return;
   main.innerHTML = `
     <h1 class="disp">${esc(t("budget_h"))}</h1>
     <p class="lead">${esc(t(S.fridge ? "budget_p" : "budget_p_nf"))}</p>
@@ -339,7 +340,7 @@ export async function render(main) {
         <div class="fg" role="group" aria-labelledby="l-meals"><div class="fg-h" id="l-meals">${esc(t("meals_q"))}</div>
           <div class="chips wrap">${["b", "l", "d"].map(m => `<button class="chip ck" type="button" data-m="${m}" aria-pressed="${!!S.meals[m]}">${mark("ck")}${esc(t("meal_" + m))}</button>`).join("")}</div></div>
         <label class="field"><span>${esc(t("weekly_q"))}</span>
-          <input class="in" id="wk" inputmode="decimal" aria-describedby="wkhint" value="${S.weekly ?? ""}">
+          <input class="in" id="wk" inputmode="decimal" autocomplete="off" aria-describedby="wkhint" value="${S.weekly ?? ""}">
           <small id="wkhint"></small></label>
       </div>
       <div class="kpis" id="kpis"></div>
@@ -351,7 +352,7 @@ export async function render(main) {
       <span class="row"><button class="btn sm ghost" type="button" id="sharel">${ico("share", "i sm")} ${esc(t("share"))}</button><button class="btn sm ghost" type="button" id="printl">${ico("print", "i sm")} ${esc(t("print"))}</button></span></div>
     <div id="extras"></div>
     <div class="card shop" id="shop"></div>
-    <p class="tiny mute">${esc(t("price_note"))} ${esc(t("price_edit_hint"))}</p>
+    <p class="tiny mute">${esc(priceNote())} ${esc(t("price_edit_hint"))}</p>
     <p class="soon">${ico("clock", "i sm")}<span>${esc(t("soon_prices"))}</span></p>
     ${foot()}`;
   $$("[data-hh]").forEach(b => b.onclick = () => {
@@ -366,7 +367,7 @@ export async function render(main) {
   });
   // the week follows the budget as it's typed (a short pause, so it doesn't jump on every digit)
   let wt = 0;
-  const setWeekly = (el, tidy) => { const v = parseFloat(el.value.replace(/[^0-9.]/g, "")); S.weekly = v > 0 ? Math.round(v) : null; save("weekly"); if (tidy) el.value = S.weekly ?? ""; paint(); };
+  const setWeekly = (el, tidy) => { const v = parseMoney(el.value); S.weekly = v > 0 ? Math.round(v) : null; save("weekly"); if (tidy) el.value = S.weekly ?? ""; paint(); };
   $("#wk").oninput = e => { clearTimeout(wt); wt = setTimeout(() => setWeekly(e.target, false), 450); };
   $("#wk").onchange = e => { clearTimeout(wt); setWeekly(e.target, true); };
   if (S.jumpList) { S.jumpList = false; requestAnimationFrame(() => { const h = $("#shop-h"); h?.scrollIntoView({ block: "start" }); h?.focus({ preventScroll: true }); }); }

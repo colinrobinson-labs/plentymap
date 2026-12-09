@@ -1,6 +1,6 @@
 /* The map: MapLibre + a US PMTiles file from our tiles host, and glyphs from our own site.
    Loaded only when someone opens the map, so the app shell stays small. */
-import { t, esc } from "./core.js";
+import { t } from "./core.js";
 import { CONFIG, TILES } from "./config.js";
 import { KIND_GLYPH, KCOL } from "./glyphs.js";
 
@@ -101,7 +101,10 @@ export async function mountMap(el, { center, onSelect }) {
   }
   navigator.serviceWorker?.controller?.postMessage({ type: "tiles-file", url: tiles });
   const glyphs = new URL(base + "data/tiles/fonts/", location.href).href + "{fontstack}/{range}.pbf";
-  const layers = window.basemaps.layers("protomaps", flavor(), { lang: "en" }).filter(l => !/^pois|landuse_pedestrian/.test(l.id) && !l.layout?.["icon-image"]);
+  // Water and park names ask for an italic face: draw them in the regular one, so its ~80 KB of letter
+  // shapes never download
+  const layers = JSON.parse(JSON.stringify(window.basemaps.layers("protomaps", flavor(), { lang: "en" })).replaceAll("Noto Sans Italic", "Noto Sans Regular"))
+    .filter(l => !/^pois|landuse_pedestrian/.test(l.id) && !l.layout?.["icon-image"]);
   const map = new ml.Map({
     container: el,
     style: {

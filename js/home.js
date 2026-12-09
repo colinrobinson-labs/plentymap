@@ -1,6 +1,6 @@
 /* Home: what Plenty Map is, with real things up front. Tonight's dinner with its price, places near
    you that are open now or soon, and a menu of the four tabs with what each one holds. */
-import { S, t, esc, $, ico, dish, money, num, rt, miles, dist, timeFmt, dateFmt, tidyCaps, activeCuisine, locLabel } from "./core.js";
+import { S, t, esc, $, ico, dish, money, rt, miles, dist, timeFmt, dateFmt, tidyCaps, activeCuisine, locLabel } from "./core.js";
 import { food, canCook, dietOk, perServing, slotOf } from "./food.js";
 import { region } from "./region.js";
 import { nextTimes, todayISO } from "./hours.js";
@@ -157,25 +157,46 @@ function menu(FD, N) {
 }
 
 /* ---------- page ---------- */
-export async function render(main) {
+export async function render(main, { alive } = {}) {
+  // The recipes file is small and usually stored on the phone; the nearby places are several larger files.
+  // So the page shows as soon as the recipes are in, and "open near you" fills in when the places arrive.
+  const places = S.loc ? region().catch(() => null) : Promise.resolve(null);
+  const FD = await food();
+  if (alive && !alive()) return;
   main.classList.add("homemode");
-  const [FD, R] = await Promise.all([food(), S.loc ? region().catch(() => null) : null]);
-  const N = S.loc && R?.covered !== false && R ? nearby(R) : null;
-  const where = esc(placeName(R));
-  const day = dateFmt(new Date(), { weekday: "long" });
+  // today's name by the phone's own clock (listing times further down keep each place's time zone)
+  const day = new Intl.DateTimeFormat(S.lang + "-u-nu-latn", { weekday: "long" }).format(new Date());
+  const waiting = !!S.loc;
   main.innerHTML = `<div class="home">
     <section class="hm-board">
-      <p class="hm-kicker">${where ? `<span>${where}</span><span aria-hidden="true">·</span>` : ""}<span>${esc(day)}</span></p>
+      <p class="hm-kicker" id="hm-kick"><span>${esc(day)}</span></p>
       <h1 class="hm-h">${esc(t("hm_h"))}</h1>
       <p class="hm-lede">${esc(t("home_lede"))}</p>
       ${dinnerBlock(dinners(FD))}
     </section>
-    <section class="hm-near" aria-labelledby="hm-nh">
-      <h2 id="hm-nh" class="hm-label">${esc(t(N ? (N.later ? "home_near_next" : "home_near") : "home_near_noloc"))}${N && where ? ` <a class="hm-change" href="#/find">${esc(t("home_change"))}</a>` : ""}</h2>
-      ${N ? nearBlock(N) : `<p class="hm-ask">${esc(t("home_ask_loc"))}</p>${locForm("h")}<p class="small" id="h-msg" role="status"></p>`}
-    </section>
-    ${menu(FD, N)}
+    <section class="hm-near" aria-labelledby="hm-nh" id="hm-near"${waiting ? ' aria-busy="true"' : ""}>${waiting ? `<h2 id="hm-nh" class="hm-label">${esc(t("home_near"))}</h2><p class="mute">${esc(t("loading"))}</p>` : nearHtml(null, "")}</section>
+    ${menu(FD, null)}
   </div>${foot()}`;
-  if (!N) bindLoc("h", () => render(main));
+  const near = $("#hm-near", main);
+  const fill = R => {
+    const N = S.loc && R?.covered !== false && R ? nearby(R) : null;
+    const where = placeName(R);
+    if (where) $("#hm-kick", main).insertAdjacentHTML("afterbegin", `<span>${esc(where)}</span><span aria-hidden="true">·</span>`);
+    near.innerHTML = nearHtml(N, esc(where));
+    near.removeAttribute("aria-busy"); near.style.minHeight = "";
+    if (N) $(".hm-menu", main).outerHTML = menu(FD, N);
+    else bindLoc("h", () => render(main, { alive }));
+  };
+  if (!waiting) fill(null);
+  else {
+    // hold about the room the list usually takes, so the menu below barely moves when it lands
+    near.style.minHeight = NEAR_ROOM + "px";
+    places.then(R => { if ((!alive || alive()) && near.isConnected) fill(R); });
+  }
   return () => main.classList.remove("homemode");
+}
+const NEAR_ROOM = 480;
+function nearHtml(N, where) {
+  return `<h2 id="hm-nh" class="hm-label">${esc(t(N ? (N.later ? "home_near_next" : "home_near") : "home_near_noloc"))}${N && where ? ` <a class="hm-change" href="#/find">${esc(t("home_change"))}</a>` : ""}</h2>
+      ${N ? nearBlock(N) : `<p class="hm-ask">${esc(t("home_ask_loc"))}</p>${locForm("h")}<p class="small" id="h-msg" role="status"></p>`}`;
 }
