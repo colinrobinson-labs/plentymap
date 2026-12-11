@@ -1,0 +1,1 @@
+{"fetched":"2026-12-11T22:13:33.086Z","country":"CA","bc_count":100,"bc":"ok","vancouver_count":77,"vancouver":"ok","osm_missed":["AB","MB","NB","NL","NS","NT","NU","ON","PE","SK","YT"],"osm":"failed: too few elements: 73, missed AB MB NB NL NS NT NU ON PE SK YT","osm_shops":"failed: Unexpected token '<', \"<?xml vers\"... is not valid JSON","postcodes":"ok","places":"ok"}
