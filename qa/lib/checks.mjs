@@ -16,6 +16,7 @@
 //   raw-key         a translation key (like tab_find) shows instead of words
 //   placeholder     a {placeholder} wasn't filled in
 //   bad-value       "undefined", "NaN", "null" or "[object Object]" on screen
+//   bad-date        a date the browser couldn't localize: "M01 14", an English day name, a Persian solar month in Latin letters
 //   broken-image    an image that didn't load
 
 export function runChecks({ lang, dir, enLeaks = [], keys = [], skip = [] }) {
@@ -182,6 +183,8 @@ export function runChecks({ lang, dir, enLeaks = [], keys = [], skip = [] }) {
     for (const m of t.match(/\b[a-z]+(?:_[a-z0-9]+)+\b/g) || []) if (keySet.has(m)) add("raw-key", el, m);
     if (/\{[a-zA-Z_]+\}/.test(t)) add("placeholder", el, t);
     if (/(^|\W)(undefined|NaN|null)(\W|$)|\[object \w+\]/.test(t)) add("bad-value", el, t);
+    if (/\bM\d\d\b/.test(t) || (lang !== "en" && /\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/.test(t)
+        && !el.closest("[lang=en]")) || /\b(Farvardin|Ordibehesht|Khordad|Mordad|Shahrivar|Aban|Azar|Dey|Bahman|Esfand)\s+\d/.test(t)) add("bad-date", el, t);
   }
   // ---- digit order in right-to-left text ----
   if (dir === "rtl") {
