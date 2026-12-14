@@ -1,6 +1,6 @@
 /* Find food: free groceries, senior boxes, meals, fridges, cheap grocery stores, farmers markets
    and SNAP restaurants near a ZIP or the phone's location. All from our own area files. */
-import { S, t, esc, $, $$, ico, mark, num, dateFmt, timeFmt, miles, dist, tidyCaps, telHref, safeUrl, shareThing, shareBase, openOut, bindOut, activeCuisine, store, locLabel, DESK } from "./core.js";
+import { S, t, esc, $, $$, ico, mark, num, dateFmt, timeFmt, miles, dist, tidyCaps, telHref, safeUrl, shareThing, shareBase, openOut, bindOut, activeCuisine, store, locLabel, DESK, cap } from "./core.js";
 import { region, placeTag, readPlaceLink } from "./region.js";
 import { nextTimes, todayISO } from "./hours.js";
 import { locForm, bindLoc, foot } from "./app.js";
@@ -84,7 +84,7 @@ function whenText(x) {
   const [y, m, d] = x.date.split("-").map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d, 20));
   const tomorrow = new Date(Date.UTC(...today.split("-").map((v, i) => i === 1 ? v - 1 : +v), 20) + 864e5).toISOString().slice(0, 10);
-  const day = x.date === today ? t("today") : x.date === tomorrow ? t("tomorrow") : dateFmt(dt, { weekday: "short", month: "short", day: "numeric" });
+  const day = x.date === today ? t("today") : x.date === tomorrow ? t("tomorrow") : cap(dateFmt(dt, { weekday: "short", month: "short", day: "numeric" }));
   const [a, b] = x.t;
   const time = a && b ? t("time_range", { a: timeFmt(a), b: timeFmt(b) }) : a ? t("time_from", { a: timeFmt(a) }) : "";
   return [day, time].filter(Boolean).join(" · ");

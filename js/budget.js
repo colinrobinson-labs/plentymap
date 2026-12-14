@@ -1,5 +1,5 @@
 /* Budget: a week of meals for your household, what it costs, and a shopping list by aisle. */
-import { S, save, t, esc, $, $$, ico, mark, money, num, rt, dayName, shareThing, announce, activeCuisine, bindOut, ingNameEn } from "./core.js";
+import { S, save, t, esc, $, $$, ico, mark, money, num, rt, dayName, shareThing, announce, activeCuisine, bindOut, ingNameEn, cap } from "./core.js";
 import { food, canCook, dietOk, perServing, price, name, pkgLabel, cuisineMatch, facts, priceNote } from "./food.js";
 import { SNAP, parseMoney } from "./benefits.js";
 import { stateOf } from "./region.js";
@@ -191,7 +191,7 @@ function chooser(i, m, from) {
       <button class="iconbtn" type="button" id="swclose" aria-label="${esc(t("close"))}">${ico("x")}</button>
     </div>
     <div class="body">
-      <p class="small mute">${esc(dayName((i + 1) % 7))} · ${esc(t("meal_" + m))}</p>
+      <p class="small mute">${esc(cap(dayName((i + 1) % 7)))} · ${esc(t("meal_" + m))}</p>
       ${x.pot ? `<p class="small">${ico("info", "i sm")} ${esc(t("swap_pot"))}</p>` : ""}
       <ul class="swaplist"></ul>
       <button class="btn sm ghost" type="button" id="swmore">${ico("refresh", "i sm")} ${esc(t("swap_more"))}</button>
@@ -236,7 +236,7 @@ function paint() {
   $("#blow").innerHTML = tight ? `<div class="notice warn">${ico("alert")}<p>${esc(t("budget_low", { m: money(tot.eat, false) }))} <a href="#/find/in/free">${esc(t("free_near"))}</a></p></div>`
     : over ? `<div class="notice info">${ico("info")}<p>${esc(t("trip_over", { t: money(tot.trip, false), m: money(tot.eat, false) }))}</p></div>` : "";
 
-  $("#week").innerHTML = S.plan.days.map((d, i) => `<div class="card day"><h3>${esc(dayName((i + 1) % 7))}</h3>
+  $("#week").innerHTML = S.plan.days.map((d, i) => `<div class="card day"><h3>${esc(cap(dayName((i + 1) % 7)))}</h3>
     ${["b", "l", "d"].filter(m => d[m]).map(m => { const x = d[m], nm = rt(x.id).t; return `<div class="meal"><span class="k">${esc(t("meal_" + m))}</span>
       <button class="name" type="button" data-open="${x.id}">${esc(nm)}${x.lo ? ` <span class="badge">${esc(t("leftovers"))}</span>` : x.batch ? ` <span class="badge yolk">${esc(t("cook_n", { n: x.batch }))}</span>` : ""}</button>
       <button class="swapbtn" type="button" data-swap="${i}${m}" aria-haspopup="dialog">${ico("swap", "i sm")}<span>${esc(t("swap_btn"))}</span><span class="sr">: ${esc(nm)}</span></button></div>`; }).join("") || `<p class="mute small">${esc(t("no_meals"))}</p>`}</div>`).join("");

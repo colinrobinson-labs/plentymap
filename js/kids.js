@@ -1,7 +1,7 @@
 /* Kids eat free (or for a dollar or two): restaurant deals from published sources, by day of the week.
    Every deal keeps its source and the day we last checked it. Deals past their end date, or not
    re-checked for STALE_DAYS, are left out. Deals change by location, so the page says to call ahead. */
-import { S, t, esc, $, $$, ico, money, num, dateFmt, dayName, timeFmt, fetchJSON, safeUrl, bindOut } from "./core.js";
+import { S, t, esc, $, $$, ico, money, num, dateFmt, dayName, timeFmt, fetchJSON, safeUrl, bindOut, cap } from "./core.js";
 import { reportUI, bindReport } from "./report.js";
 
 const STALE_DAYS = 120;
@@ -30,7 +30,7 @@ function live(st) {
 const onDay = (x, wd) => x.slots.some(s => s.d.includes(wd));
 
 function slotText(s) {
-  const days = s.d.length === 7 ? t("kd_daily") : s.d.map(d => dayName(d, "short")).join(", ");
+  const days = s.d.length === 7 ? t("kd_daily") : cap(s.d.map(d => dayName(d, "short")).join(", "));
   const nth = s.nth ? t("kd_first", { d: dayName(s.d[0]) }) : "";
   const [a, b] = s.t || [];
   const time = a && b ? t("time_range", { a: timeFmt(a), b: timeFmt(b) }) : a ? t("kd_after", { a: timeFmt(a) }) : "";
@@ -86,7 +86,7 @@ function paint(root, st) {
 export async function kidsSection(st) {
   await loadKids();
   const wd = wdToday();
-  const chips = [["today", t("today")], ...[1, 2, 3, 4, 5, 6, 0].filter(d => d !== wd).map(d => [String(d), dayName(d, "short")]), ["any", t("kd_any")]];
+  const chips = [["today", t("today")], ...[1, 2, 3, 4, 5, 6, 0].filter(d => d !== wd).map(d => [String(d), cap(dayName(d, "short"))]), ["any", t("kd_any")]];
   return `<section class="kids" id="kids" aria-labelledby="kids-h">
     <div class="sec"><h2 id="kids-h">${ico("kidmeal")} ${esc(t("kd_h"))}</h2></div>
     <p>${esc(t("kd_p"))}</p>

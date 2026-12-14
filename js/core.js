@@ -156,9 +156,40 @@ export const money = (v, cents = true) => {
   // kept on one line with its number
   return f.formatToParts(v).map(p => p.type === "currency" && /[A-Za-z]/.test(p.value) ? iso(p.value.replace(/^[A-Za-z]+(?=\W)/, "")) : p.type === "literal" ? p.value.replace(/\s/g, "\u00a0") : p.value).join("");
 };
-const DF = {};
-export function dateFmt(d, o) { const k = S.lang + JSON.stringify(o || 0); return (DF[k] ||= new Intl.DateTimeFormat(S.lang + "-u-nu-latn", { timeZone: "America/Los_Angeles", ...o })).format(d); }
+/* Dates are always the Gregorian calendar (listings, flyers and food banks use it; fa-AF would otherwise
+   get the Solar Hijri calendar). Somali, Pashto and Haitian Creole have no date names in most browsers
+   (#204: "M01 14", "Dey 24", French), so for them a nearby locale lays out the date and our own day and
+   month names go in its place. */
+const NAMES = {
+  so: { base: "en-GB",
+    d: ["Axad", "Isniin", "Talaado", "Arbaco", "Khamiis", "Jimco", "Sabti"], ds: ["Axd", "Isn", "Tldo", "Arbc", "Khms", "Jmc", "Sbti"],
+    m: ["Jannaayo", "Febraayo", "Maarso", "Abriil", "Maayo", "Juun", "Luulyo", "Ogosto", "Sebteembar", "Oktoobar", "Noofeembar", "Diseembar"],
+    ms: ["Jan", "Feb", "Mar", "Abr", "May", "Jun", "Lul", "Ogs", "Seb", "Okt", "Nof", "Dis"] },
+  ps: { base: "fa-AF",
+    d: ["يونۍ", "دونۍ", "درېنۍ", "څلرنۍ", "پينځنۍ", "جمعه", "اونۍ"], ds: null,
+    m: ["جنوري", "فبروري", "مارچ", "اپریل", "مۍ", "جون", "جولای", "اګست", "سپتمبر", "اکتوبر", "نومبر", "دسمبر"], ms: null },
+  ht: { base: "fr",
+    d: ["dimanch", "lendi", "madi", "mèkredi", "jedi", "vandredi", "samdi"], ds: ["dim", "len", "mad", "mèk", "jed", "van", "sam"],
+    m: ["janvye", "fevriye", "mas", "avril", "me", "jen", "jiyè", "out", "septanm", "oktòb", "novanm", "desanm"],
+    ms: ["jan", "fev", "mas", "avr", "me", "jen", "jiy", "out", "sep", "okt", "nov", "des"] },
+};
+const DF = {}, WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const dtf = (loc, o) => { const k = loc + JSON.stringify(o); return (DF[k] ||= new Intl.DateTimeFormat(loc + "-u-nu-latn-ca-gregory", o)); };
+export function dateFmt(d, o) {
+  o = { timeZone: "America/Los_Angeles", ...o };
+  const N = NAMES[S.lang], named = o.weekday || (o.month && !/^(numeric|2-digit)$/.test(o.month));
+  if (!N || !named) return dtf(S.lang, o).format(d);
+  const at = dtf("en-US", { timeZone: o.timeZone, weekday: "short", month: "numeric" }).formatToParts(d);
+  const wd = WD.indexOf(at.find(p => p.type === "weekday").value), mo = +at.find(p => p.type === "month").value - 1;
+  const long = x => x === "long";
+  return dtf(N.base, o).formatToParts(d).map(p =>
+    p.type === "weekday" ? (long(o.weekday) ? N.d : N.ds || N.d)[wd]
+    : p.type === "month" && isNaN(p.value) ? (long(o.month) ? N.m : N.ms || N.m)[mo]
+    : p.type === "literal" ? (isRtl() ? p.value.replace(/,/g, "،") : p.value) : p.value).join("");
+}
 export const dayName = (wd, style = "long") => dateFmt(new Date(Date.UTC(2024, 0, 7 + wd, 20)), { weekday: style }); // 2024-01-07 was a Sunday
+/* A day name or date at the start of a line or as a heading starts with a capital (ru/uk/ht write them lowercase). */
+export const cap = s => s ? s[0].toLocaleUpperCase(S.lang) + s.slice(1) : s;
 export function timeFmt(hhmm) {
   const [h, m] = hhmm.split(":").map(Number);
   return dateFmt(new Date(Date.UTC(2024, 0, 10, h + 8, m)), { hour: "numeric", minute: m ? "2-digit" : undefined });

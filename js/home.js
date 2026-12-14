@@ -1,6 +1,6 @@
 /* Home: what Plenty Map is, with real things up front. Tonight's dinner with its price, places near
    you that are open now or soon, and a menu of the four tabs with what each one holds. */
-import { S, t, esc, $, ico, dish, money, rt, miles, dist, timeFmt, dateFmt, tidyCaps, activeCuisine, locLabel } from "./core.js";
+import { S, t, esc, $, ico, dish, money, rt, miles, dist, timeFmt, dateFmt, tidyCaps, activeCuisine, locLabel, cap } from "./core.js";
 import { food, canCook, dietOk, perServing, slotOf } from "./food.js";
 import { region } from "./region.js";
 import { nextTimes, todayISO } from "./hours.js";
@@ -53,7 +53,7 @@ function nextOf(s, at) {
 function whenText(x) {
   const tomorrow = new Date(Date.parse(x.td + "T12:00:00Z") + DAY).toISOString().slice(0, 10);
   const day = x.date === x.td ? t("today") : x.date === tomorrow ? t("tomorrow")
-    : dateFmt(new Date(x.date + "T20:00:00Z"), { weekday: "long" });
+    : cap(dateFmt(new Date(x.date + "T20:00:00Z"), { weekday: "long" }));
   const [a, b] = x.t;
   const time = a && b ? t("time_range", { a: timeFmt(a), b: timeFmt(b) }) : a ? t("time_from", { a: timeFmt(a) }) : "";
   return [day, time].filter(Boolean).join(" · ");
@@ -165,7 +165,7 @@ export async function render(main, { alive } = {}) {
   if (alive && !alive()) return;
   main.classList.add("homemode");
   // today's name by the phone's own clock (listing times further down keep each place's time zone)
-  const day = new Intl.DateTimeFormat(S.lang + "-u-nu-latn", { weekday: "long" }).format(new Date());
+  const day = cap(dateFmt(new Date(), { weekday: "long", timeZone: undefined }));
   const waiting = !!S.loc;
   main.innerHTML = `<div class="home">
     <section class="hm-board">
