@@ -178,7 +178,8 @@ const dtf = (loc, o) => { const k = loc + JSON.stringify(o); return (DF[k] ||= n
 export function dateFmt(d, o) {
   o = { timeZone: "America/Los_Angeles", ...o };
   const N = NAMES[S.lang], named = o.weekday || (o.month && !/^(numeric|2-digit)$/.test(o.month));
-  if (!N || !named) return dtf(S.lang, o).format(d);
+  // in right-to-left text a Latin comma between two numbers flips them ("2026 ,19"); the Arabic comma keeps their order
+  if (!N || !named) { const out = dtf(S.lang, o).format(d); return isRtl() ? out.replace(/,/g, "،") : out; }
   const at = dtf("en-US", { timeZone: o.timeZone, weekday: "short", month: "numeric" }).formatToParts(d);
   const wd = WD.indexOf(at.find(p => p.type === "weekday").value), mo = +at.find(p => p.type === "month").value - 1;
   const long = x => x === "long";
