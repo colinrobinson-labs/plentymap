@@ -183,8 +183,12 @@ export function runChecks({ lang, dir, enLeaks = [], keys = [], skip = [] }) {
     for (const m of t.match(/\b[a-z]+(?:_[a-z0-9]+)+\b/g) || []) if (keySet.has(m)) add("raw-key", el, m);
     if (/\{[a-zA-Z_]+\}/.test(t)) add("placeholder", el, t);
     if (/(^|\W)(undefined|NaN|null)(\W|$)|\[object \w+\]/.test(t)) add("bad-value", el, t);
-    if (/\bM\d\d\b/.test(t) || (lang !== "en" && /\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/.test(t)
-        && !el.closest("[lang=en]")) || /\b(Farvardin|Ordibehesht|Khordad|Mordad|Shahrivar|Aban|Azar|Dey|Bahman|Esfand)\s+\d/.test(t)) add("bad-date", el, t);
+    // an English day name only counts when it is used as a date (alone, or next to a number or month), so a place
+    // called "Ruby Tuesday" doesn't trip it
+    const WD = "(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?:day|sday|nesday|rsday|urday)?";
+    const enDay = new RegExp(`^${WD}\\.?$|\\b${WD}\\b,?\\s+(?:\\d|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\\b)|\\d,?\\s+${WD}\\b`);
+    if (/\bM\d\d\b/.test(t) || (lang !== "en" && enDay.test(t) && !el.closest("[lang=en]"))
+        || /\b(Farvardin|Ordibehesht|Khordad|Mordad|Shahrivar|Aban|Azar|Dey|Bahman|Esfand)\s+\d/.test(t)) add("bad-date", el, t);
   }
   // ---- digit order in right-to-left text ----
   if (dir === "rtl") {
