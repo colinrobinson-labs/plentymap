@@ -224,7 +224,7 @@ function siteCard(s) {
   const id = esc(s.id);
   const times = next.length > 1
     ? `<ul class="times">${next.map(x => `<li>${ico("clock", "i sm")}<span>${esc(whenText(x))}${s.d.length > 1 && (x.d.prog === "csfp" || x.d.f?.includes("senior")) ? " · " + esc(t("f_senior")) : ""}${x.now ? ` <span class="badge ok">${esc(t("open_now"))}</span>` : ""}</span></li>`).join("")}</ul>` : "";
-  const call = free ? (() => { const c = callAhead(s), h = telHref(c.ph); return h ? `<p class="callahead">${ico("phone", "i sm")}<span>${esc(t("call_first"))}${s.ph ? "" : ` <bdi dir="ltr"><a href="${esc(h)}">${esc(c.ph)}</a></bdi>`}${c.who && c.who !== "211" ? ` <span class="mute">(${esc(c.who)})</span>` : ""}</span></p>` : ""; })() : "";
+  const call = free ? (() => { const c = callAhead(s), h = telHref(c.ph); return h ? `<p class="callahead">${ico("phone", "i sm")}<span>${esc(t("call_first"))}${s.ph ? "" : ` <bdi dir="ltr"><a href="${esc(h)}">${esc(c.ph)}</a></bdi>`}${c.who && c.who !== "211" ? ` <bdi class="mute">(${esc(c.who)})</bdi>` : ""}</span></p>` : ""; })() : "";
   const access = free ? ["walk", "drive"].filter(f => flags.includes(f)).map(f => `<span class="badge">${esc(t("f_" + f))}</span>`).join("") : "";
   return `<li class="place${s.id === focusId ? " hl" : ""}${open ? " open" : ""}" id="s-${id}" data-id="${id}">
     <span class="ktile kt-${esc(s.k)}" aria-hidden="true">${kindIcon(s.k)}</span>
